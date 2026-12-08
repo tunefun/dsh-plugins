@@ -1,0 +1,6 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mermaid diagrams">
+  <path d="M9.75 13.75V18H18M26.25 13.75V18H18M18 18V22.25" stroke="#8C99AD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="3.5" y="4.75" width="12.5" height="9" rx="2.75" fill="#4176E6"/>
+  <rect x="20" y="4.75" width="12.5" height="9" rx="2.75" fill="#EAF0FB" stroke="#9AA7BC" stroke-width="1.25"/>
+  <rect x="11.75" y="22.25" width="12.5" height="9" rx="2.75" fill="#EAF0FB" stroke="#9AA7BC" stroke-width="1.25"/>
+</svg>

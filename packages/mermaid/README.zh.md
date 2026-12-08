@@ -1,0 +1,130 @@
+# Mermaid 图表
+
+[English](README.md) | 中文
+
+一个 DeepSeek Harness 插件：把聊天回复里的 ```` ```mermaid ```` 围栏渲染成图表。
+
+## 功能
+
+聊天把每个围栏代码块按语言分发到 `conversation.chat.markdown.fence` 槽。本插件在
+`mermaid` 这个 key 上注册一层，用 [Mermaid](https://mermaid.js.org/) 11 渲染出的
+SVG 顶替原来的普通代码块：
+
+- 支持流程图、时序图、类图、状态图、实体关系图、甘特图、饼图、旅程图、象限图、
+  需求图、git 图、C4、时间线、思维导图等图形类型。
+- 配色来自宿主的主题令牌，因此图表跟随浅色/深色调色板；切换主题时已挂载的图表会
+  就地重绘（旧图先留着，新图就绪再替换）。
+- 外层卡片与自带代码块保持一致：同样的 16 px 圆角、9 px/14 px 横幅、16 px 内边距，
+  左侧是 `Mermaid` 标签，右侧是 `Copy source`（复制源码）。Mermaid 分块加载期间，
+  卡片显示 `Rendering diagram…`。
+- 横幅上带缩放控件（`− 100% +`，放大后出现 `Fit`/适应）和 `Full screen`（全屏查看）。
+  默认按消息宽度适应；最多放大到 300%，放大后在卡片内滚动、高度上限为视口高度的
+  70%。在图上 `Ctrl`/`Cmd` + 滚轮可缩放，普通滚轮仍然滚动对话。
+- `Full screen` 把同一张图放进宿主的浮层：铺满窗口的遮罩对话框（只保留宿主弹窗的
+  24 px 内缩），带同样的缩放控件、`Ctrl`/`Cmd` + 滚轮缩放、鼠标拖动平移、
+  `+`/`-`/`0` 键盘缩放与重置，`Esc` 或点击遮罩关闭；关闭后焦点回到原围栏。
+- 缩放的基准是"适应宽度"与"图表自然宽度"中较小的那个，所以小图在卡片里不会被强行
+  拉满消息宽度；全屏视图则改为利用窗口空间，上限为自然宽度的 3 倍，避免两三个节点的
+  图被拉到满屏。
+- 回复仍在流式输出时，围栏继续显示源码（半张图无法解析）；空围栏同样显示源码。
+- Mermaid 解析失败的围栏，会在源码上方显示一行本地化提示，并给出 Mermaid 自己的
+  解析错误（含代码帧），使用等宽字体、限制高度并可滚动；源码块仍在其下方，便于就地
+  修改。
+- 只接管 `mermaid` 这一种语言。其他围栏、文件预览与 Markdown 编辑器都不受影响。
+
+## 限制
+
+- 渲染完全本地：Mermaid 打包在插件的懒加载分块里，渲染不发起网络请求，离线可用。
+- 图表是静态矢量图：节点不是链接，点击图形内部没有交互。
+- 缩放倍率是相对"适应宽度或自然宽度"，100% 表示"放到能放下的最大"，不是浏览器
+  缩放意义上的 1:1。
+- 全屏视图保留宿主弹窗的 24 px 内缩，"全屏"指窗口减去这圈内边距，而不是贴边的无边框
+  接管。
+- 滚轮缩放需要 `Ctrl`/`Cmd`：卡片上的普通滚轮必须留给对话滚动。
+- 渲染是一个接一个串行执行的，所以一条回复里有多张图时会依次绘制。
+- Mermaid 自身的 `maxTextSize` 上限会让过大的围栏保留为代码块，而不生成图表。
+- 围栏的 `meta`（语言之后的其余信息串）会被忽略。
+- 插件只在 Web 客户端生效；Headless 与 SDK 会话不渲染聊天界面。
+
+## 安装
+
+1. 在 Web GUI 打开 **Plugins**，选择 **Add plugin**。
+2. 指向本目录（本地目录安装是链接签出目录，所以直接使用 `pnpm run build` 的产物）。
+   新克隆的仓库没有 `lib/`（构建产物不入版本库），请先执行 `pnpm install` 与
+   `pnpm run build`，或直接安装 `dist/` 下的归档。
+3. 启用该 bundle，然后打开一个会话并发送包含 ```` ```mermaid ```` 围栏的回复。
+
+## 构建
+
+```sh
+pnpm install
+pnpm run build
+```
+
+`build.mjs` 通过 esbuild 产出两个产物：
+
+| 产物 | 作用 |
+|---|---|
+| `lib/client.js` | 插件入口：注册围栏层与样式表。体积很小，启动时求值。 |
+| `lib/client.mermaid.js` | 承载 Mermaid 的懒加载分块，第一张图出现时经 `require.async('./client.mermaid.js')` 取回。 |
+
+两者都包装成 Web 壳的客户端模块系统所注册的
+`window.__ModuleLoader__.load({ id, factory })` 形式，并且都从壳的共享模块表里
+`require` `react`，而不是把它打进包里。
+
+客户端源码用 `.cjs` 后缀，是因为包对 Host 半边声明了 `"type": "module"`；打包器在
+loader 包装内输出的是 CommonJS 体。
+
+### 更新本地链接安装
+
+本地目录安装链接的是这份签出目录，重新构建会就地改动文件——但已经打开的页面仍然跑着
+它启动时那一代客户端模块。执行 `pnpm run build` 之后：
+
+1. 重启该插件的 Loader 行（**Plugins** → 关掉再打开），让 Host 重新读取产物并发布
+   新的 revision。
+2. 硬刷新页面（Ctrl+R / Cmd+R），让页面按当前图重新启动。
+
+跳过第 2 步时，Host 侧一切看起来都正常，但新构建不会被使用。
+
+## 打包
+
+`pnpm run build && pnpm run pack` 会写出 `dist/dsh-mermaid-<版本>.tar.gz`：一个
+`npm pack` 布局（`package/…`）的 gzip POSIX tar，内容正好是清单 `files` 列表加上
+`package.json`，不含源码、`node_modules` 与构建工具。打包是可复现的（条目排序、属主与
+时间戳归零），同一构建重复打包得到完全相同的字节，命令会打印 SHA-256 供核对。
+
+安装方式：在 **Plugins** → **Add plugin** 里填这个归档的绝对路径。插件管理器会把以
+`.tar.gz` 或 `.tgz` 结尾的路径识别为 tarball；命令行等价写法是
+`dsh plugin --profile <名字> add file:<路径>`，也接受 HTTPS 的 tarball 地址。
+
+tarball 安装是**拷贝**而不是链接：重新构建本仓库不会更新已安装的插件。升级时要重新
+构建、重新打包，再安装新归档。上面那种"本地目录链接安装"仍然适合开发调试。
+
+### 从链接安装切换到归档安装
+
+先把已链接的 bundle 移除（**Plugins** → 该 bundle → 移除），再安装归档。如果
+`node_modules/@local/dsh-mermaid` 还是指向本仓库的 junction，pnpm 会把这个目录当成
+"已安装的包"导入，从而读到本仓库自己的 `node_modules`；当 profile 与仓库不在同一个
+盘时就会报 `ERR_PNPM_EPERM ... symlink`（junction 不能跨盘，而创建真正的符号链接在
+Windows 上需要额外权限）。删掉残留的重解析点再重装即可：
+
+```bat
+rmdir "C:\Users\<你>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
+```
+
+`rmdir` 只删除 junction 本身，不会动本仓库的任何文件。
+
+## 目录结构
+
+| 路径 | 作用 |
+|---|---|
+| `index.js` | Host 半边：空的 `apply`，bundle 存在的目的是它的客户端模块。 |
+| `cordis.patch.yml` | 插入 `dsh-mermaid` 这条 Loader 行。 |
+| `src/client/index.cjs` | 围栏层注册、图表组件，以及 `shell.overlay` 里的全屏视图。 |
+| `src/client/palette.cjs` | 从实时主题令牌读出图表配色。 |
+| `src/client/mermaid.cjs` | 懒加载分块：Mermaid 初始化与 `render`。 |
+| `src/client/styles.cjs` | 卡片与全屏视图的样式表，由插件注入并持有。 |
+| `src/client/locales.cjs` | 插件自身界面文案（中文与英文）。 |
+| `build.mjs` | esbuild 构建脚本，产出 `lib/client.js` 与 `lib/client.mermaid.js`。 |
+| `locale/*.json` | 插件管理器的标题、描述与详情文档声明。 |
+| `docs/*` · `icon.svg` | 详情页配图与插件图标。 |

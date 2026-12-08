@@ -1,0 +1,29 @@
+/** Locale dictionaries registered for this plugin's own UI copy. */
+exports.EN = {
+  copy: 'Copy source',
+  copied: 'Copied',
+  copyFailed: 'Copy failed',
+  rendering: 'Rendering diagram…',
+  diagram: 'Mermaid diagram',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  zoomHint: 'Ctrl + wheel to zoom',
+  fit: 'Fit',
+  expand: 'Full screen',
+  close: 'Close',
+  failed: 'This diagram could not be rendered, so its source is shown instead.',
+}
+exports.ZH = {
+  copy: '复制源码',
+  copied: '已复制',
+  copyFailed: '复制失败',
+  rendering: '正在渲染图表…',
+  diagram: 'Mermaid 图表',
+  zoomIn: '放大',
+  zoomOut: '缩小',
+  zoomHint: 'Ctrl + 滚轮缩放',
+  fit: '适应',
+  expand: '全屏查看',
+  close: '关闭',
+  failed: '此图表无法渲染，已改为显示源码。',
+}

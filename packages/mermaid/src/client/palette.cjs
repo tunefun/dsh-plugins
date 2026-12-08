@@ -1,0 +1,82 @@
+/**
+ * Read the diagram palette from the host's live theme.
+ *
+ * Mermaid needs concrete colors, not `var(...)` references, so every token is
+ * resolved through computed styles at render time; the caller re-renders when
+ * the theme revision changes, which refreshes the resolved values.
+ */
+
+/** Read one custom property from the document body, or the fallback when unset. */
+function readToken(styles, name, fallback) {
+  const value = styles.getPropertyValue(name).trim()
+  return value === '' ? fallback : value
+}
+
+/**
+ * Build the Mermaid `themeVariables` for the palette in effect right now.
+ * @returns {{ dark: boolean, variables: Record<string, string | boolean> }}
+ */
+exports.readPalette = function readPalette() {
+  const styles = getComputedStyle(document.body)
+  const dark = document.body.hasAttribute('data-ds-dark-theme')
+  const page = readToken(styles, '--dsw-alias-bg-base', dark ? '#14161a' : '#ffffff')
+  const surface = readToken(styles, '--dsw-alias-markdown-code-block', dark ? '#1c1f25' : '#f6f7f9')
+  const raised = readToken(styles, '--dsw-alias-bg-layer-1', dark ? '#21252c' : '#ffffff')
+  const label = readToken(styles, '--dsw-alias-label-primary', dark ? '#e8eaed' : '#1b1e23')
+  const labelMuted = readToken(styles, '--dsw-alias-label-secondary', dark ? '#a6adb8' : '#5b6270')
+  // Node strokes need more contrast than a hairline; the selected-state border is
+  // the same mid neutral in both palettes and stays visible on either surface.
+  const border = readToken(styles, '--dsw-alias-border-selected', dark ? '#adb2b8' : '#adb2b8')
+  const brand = readToken(styles, '--dsw-alias-state-business-primary', '#4176e6')
+  const onBrand = readToken(styles, '--dsw-alias-label-on-color', '#ffffff')
+  const fontFamily = readToken(styles, '--dsw-font-family', 'system-ui, sans-serif')
+  return {
+    dark,
+    variables: {
+      darkMode: dark,
+      background: page,
+      fontFamily,
+      fontSize: '13px',
+      primaryColor: raised,
+      primaryTextColor: label,
+      primaryBorderColor: border,
+      secondaryColor: surface,
+      tertiaryColor: page,
+      mainBkg: raised,
+      nodeBorder: border,
+      nodeTextColor: label,
+      titleColor: label,
+      clusterBkg: surface,
+      clusterBorder: border,
+      lineColor: labelMuted,
+      textColor: label,
+      edgeLabelBackground: page,
+      noteBkgColor: raised,
+      noteTextColor: label,
+      noteBorderColor: border,
+      actorBkg: raised,
+      actorBorder: border,
+      actorTextColor: label,
+      actorLineColor: labelMuted,
+      signalColor: labelMuted,
+      signalTextColor: label,
+      labelBoxBkgColor: raised,
+      labelBoxBorderColor: border,
+      labelTextColor: label,
+      loopTextColor: label,
+      activationBkgColor: surface,
+      activationBorderColor: border,
+      sequenceNumberColor: page,
+      sectionBkgColor: surface,
+      altSectionBkgColor: page,
+      sectionBkgColor2: surface,
+      taskBkgColor: brand,
+      taskTextColor: onBrand,
+      taskTextDarkColor: label,
+      taskTextOutsideColor: label,
+      taskBorderColor: border,
+      gridColor: border,
+      todayLineColor: brand,
+    },
+  }
+}
