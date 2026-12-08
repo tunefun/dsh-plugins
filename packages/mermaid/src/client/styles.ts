@@ -8,12 +8,8 @@
  * seat around a Markdown fence already spaces it. The viewer copies the host
  * dialog chrome (fixed layer at z-index 1000, masked backdrop, panel radius and
  * elevation) from the primitives' Modal.
- *
- * Zoom is a `zoom` multiplier on the SVG itself: it scales the artwork and its
- * layout box uniformly, so the natural-size cap keeps a small diagram small
- * while a zoomed one overflows into the scroll container.
  */
-exports.STYLES = `
+export const STYLES = `
 .dsh-mermaid {
   position: relative;
   background: var(--dsw-alias-markdown-code-block);

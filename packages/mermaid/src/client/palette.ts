@@ -6,17 +6,28 @@
  * the theme revision changes, which refreshes the resolved values.
  */
 
+/** Mermaid `themeVariables` values: every color is a resolved CSS color string. */
+export type ThemeVariables = Readonly<Record<string, string | boolean>>
+
+/** One render's palette input. */
+export interface DiagramPalette {
+  /** Whether the active palette is dark, which Mermaid uses for derived colors. */
+  readonly dark: boolean
+  /** Resolved `themeVariables` for the Mermaid `base` theme. */
+  readonly variables: ThemeVariables
+}
+
 /** Read one custom property from the document body, or the fallback when unset. */
-function readToken(styles, name, fallback) {
+function readToken(styles: CSSStyleDeclaration, name: string, fallback: string): string {
   const value = styles.getPropertyValue(name).trim()
   return value === '' ? fallback : value
 }
 
 /**
- * Build the Mermaid `themeVariables` for the palette in effect right now.
- * @returns {{ dark: boolean, variables: Record<string, string | boolean> }}
+ * Build the Mermaid theme variables for the palette in effect right now.
+ * @returns the dark flag and the resolved theme variables.
  */
-exports.readPalette = function readPalette() {
+export function readPalette(): DiagramPalette {
   const styles = getComputedStyle(document.body)
   const dark = document.body.hasAttribute('data-ds-dark-theme')
   const page = readToken(styles, '--dsw-alias-bg-base', dark ? '#14161a' : '#ffffff')
@@ -26,7 +37,7 @@ exports.readPalette = function readPalette() {
   const labelMuted = readToken(styles, '--dsw-alias-label-secondary', dark ? '#a6adb8' : '#5b6270')
   // Node strokes need more contrast than a hairline; the selected-state border is
   // the same mid neutral in both palettes and stays visible on either surface.
-  const border = readToken(styles, '--dsw-alias-border-selected', dark ? '#adb2b8' : '#adb2b8')
+  const border = readToken(styles, '--dsw-alias-border-selected', '#adb2b8')
   const brand = readToken(styles, '--dsw-alias-state-business-primary', '#4176e6')
   const onBrand = readToken(styles, '--dsw-alias-label-on-color', '#ffffff')
   const fontFamily = readToken(styles, '--dsw-font-family', 'system-ui, sans-serif')

@@ -58,6 +58,7 @@ SVG 顶替原来的普通代码块：
 
 ```sh
 pnpm install
+pnpm run check   # tsc --noEmit：按宿主发布的类型声明做检查
 pnpm run build
 ```
 
@@ -72,8 +73,24 @@ pnpm run build
 `window.__ModuleLoader__.load({ id, factory })` 形式，并且都从壳的共享模块表里
 `require` `react`，而不是把它打进包里。
 
-客户端源码用 `.cjs` 后缀，是因为包对 Host 半边声明了 `"type": "module"`；打包器在
-loader 包装内输出的是 CommonJS 体。
+### 类型
+
+客户端源码是 TypeScript（`src/client/*.ts`），`pnpm run check`（`tsc --noEmit`）
+按宿主自己发布的声明做检查，版本对齐到正在运行的这一版：`dsh-client-ui-slots`、
+`-ui-chat`、`-ui-layout`、`-ui-renderer`、`-ui-theme`、`-client-locale`、
+`-ui-primitives`、`-package-manifest`，均为 `0.2.2-rc.5`。
+
+这些包只以 `import type` 引入：插件运行时从不加载 Harness 的客户端包，所以它们只贡献
+契约——槽 props、`t` 的键集合、主题快照——不贡献代码。`ctx.slots` / `ctx.theme` /
+`ctx.locale` 的服务类型同样来自它们，因此本包的 `register` 调用是对着**真实槽契约**
+检查的，而不是我手写的近似类型。
+
+升级 DSH 时，把这些钉住的版本一起升上去再跑 `pnpm run check`：契约一旦变动，编译器会
+直接指出哪个 prop、哪个键、哪个服务挪了位置。
+
+包本身是 `"type": "module"`，因此 `.ts` 源码按 ES 模块处理；esbuild 输出 loader 包装
+所需的 CommonJS 体，其中的 `require.async` 自由引用在运行时解析到壳注入的工厂
+`require`。
 
 ### 更新本地链接安装
 
@@ -120,11 +137,15 @@ rmdir "C:\Users\<你>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
 |---|---|
 | `index.js` | Host 半边：空的 `apply`，bundle 存在的目的是它的客户端模块。 |
 | `cordis.patch.yml` | 插入 `dsh-mermaid` 这条 Loader 行。 |
-| `src/client/index.cjs` | 围栏层注册、图表组件，以及 `shell.overlay` 里的全屏视图。 |
-| `src/client/palette.cjs` | 从实时主题令牌读出图表配色。 |
-| `src/client/mermaid.cjs` | 懒加载分块：Mermaid 初始化与 `render`。 |
-| `src/client/styles.cjs` | 卡片与全屏视图的样式表，由插件注入并持有。 |
-| `src/client/locales.cjs` | 插件自身界面文案（中文与英文）。 |
+| `src/client/index.ts` | 围栏层注册、图表卡片，以及 `shell.overlay` 里的全屏视图。 |
+| `src/client/palette.ts` | 从实时主题令牌读出图表配色。 |
+| `src/client/mermaid.ts` | 懒加载分块：Mermaid 初始化与串行化的 `render`。 |
+| `src/client/styles.ts` | 卡片与全屏视图的样式表，由插件注入并持有。 |
+| `src/client/locales.ts` | 插件自身界面文案（中文与英文）。 |
+| `src/client/env.d.ts` | locale 命名空间合并，让文案键成为编译期契约。 |
+| `src/client/globals.d.ts` | 壳注入的 `require.async`，本包唯一需要的外部环境声明。 |
+| `tsconfig.json` | 对 `src/` 的严格 `noEmit` 类型检查。 |
 | `build.mjs` | esbuild 构建脚本，产出 `lib/client.js` 与 `lib/client.mermaid.js`。 |
+| `pack.mjs` | 可复现的 `tar.gz` 打包，用于插件管理器安装。 |
 | `locale/*.json` | 插件管理器的标题、描述与详情文档声明。 |
 | `docs/*` · `icon.svg` | 详情页配图与插件图标。 |

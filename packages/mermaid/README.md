@@ -79,6 +79,7 @@ the Markdown editor are untouched.
 
 ```sh
 pnpm install
+pnpm run check   # tsc --noEmit against the host's published declarations
 pnpm run build
 ```
 
@@ -93,8 +94,28 @@ Both are wrapped in the `window.__ModuleLoader__.load({ id, factory })` form the
 web shell's client module system registers, and both require `react` from the
 shell's shared module table instead of bundling it.
 
-Client sources are `.cjs` because the package is `"type": "module"` for the Host
-half; the bundler emits CommonJS bodies inside the loader wrapper.
+### Types
+
+Client sources are TypeScript (`src/client/*.ts`), and `pnpm run check`
+(`tsc --noEmit`) checks them against the host's own published declarations,
+pinned to the running release — `@deepseek-ai/dsh-client-ui-slots`,
+`-ui-chat`, `-ui-layout`, `-ui-renderer`, `-ui-theme`, `-client-locale`,
+`-ui-primitives`, and `-package-manifest` at `0.2.2-rc.5`.
+
+Those packages are imported with `import type` only: the plugin never loads a
+Harness client package at runtime, so they contribute contracts — slot props,
+the `t` key union, the theme snapshot — and no code. They also supply the
+`ctx.slots` / `ctx.theme` / `ctx.locale` service types, which is why the
+registrations in this bundle are checked against the real slot contract instead
+of a hand-written guess.
+
+Bumping those pinned versions is how a DSH upgrade surfaces a broken contract:
+raise them together with the host, run `pnpm run check`, and the compiler names
+every prop, key, or service that moved.
+
+The package is `"type": "module"`, so a `.ts` source is an ES module; esbuild
+emits the CommonJS body the loader wrapper expects, which leaves a free
+`require.async` reference resolving to the shell's factory `require`.
 
 ### Updating a linked installation
 
@@ -149,11 +170,15 @@ rmdir "C:\Users\<you>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
 |---|---|
 | `index.js` | Host half: an empty `apply`, because the bundle exists for its client module. |
 | `cordis.patch.yml` | Inserts the `dsh-mermaid` Loader entry. |
-| `src/client/index.cjs` | Fence layer registration, the diagram component, and the `shell.overlay` viewer. |
-| `src/client/palette.cjs` | Reads the diagram palette from the live theme tokens. |
-| `src/client/mermaid.cjs` | Lazy chunk: Mermaid initialization and `render`. |
-| `src/client/styles.cjs` | Card and viewer stylesheet, injected once and owned by the plugin. |
-| `src/client/locales.cjs` | The plugin's own UI copy in English and Chinese. |
+| `src/client/index.ts` | Fence layer registration, the diagram card, and the `shell.overlay` viewer. |
+| `src/client/palette.ts` | Reads the diagram palette from the live theme tokens. |
+| `src/client/mermaid.ts` | Lazy chunk: Mermaid initialization and serialized `render`. |
+| `src/client/styles.ts` | Card and viewer stylesheet, injected once and owned by the plugin. |
+| `src/client/locales.ts` | The plugin's own UI copy in English and Chinese. |
+| `src/client/env.d.ts` | Locale namespace merge, so dictionary keys are a compile-time contract. |
+| `src/client/globals.d.ts` | The shell's `require.async`, the one ambient the bundle needs. |
+| `tsconfig.json` | Strict, `noEmit` type checking for `src/`. |
 | `build.mjs` | esbuild build that emits `lib/client.js` and `lib/client.mermaid.js`. |
+| `pack.mjs` | Reproducible `tar.gz` packaging for plugin-manager installs. |
 | `locale/*.json` | Plugin Manager title, description, and detail document. |
 | `docs/*` · `icon.svg` | Detail-page image and the plugin icon. |

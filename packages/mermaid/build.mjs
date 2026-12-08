@@ -51,8 +51,8 @@ async function bundle(entry, options) {
 }
 
 const [entry, chunk] = await Promise.all([
-  bundle('src/client/index.cjs', { minify: true }),
-  bundle('src/client/mermaid.cjs', { minify: true }),
+  bundle('src/client/index.ts', { minify: true }),
+  bundle('src/client/mermaid.ts', { minify: true }),
 ])
 
 await mkdir(join(root, 'lib'), { recursive: true })

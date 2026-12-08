@@ -1,5 +1,8 @@
 /** Locale dictionaries registered for this plugin's own UI copy. */
-exports.EN = {
+import type { LocaleDictOf } from '@deepseek-ai/dsh-client-ui-slots'
+
+/** English copy; the baseline locale every other dictionary falls back to. */
+export const EN: LocaleDictOf<'dsh-mermaid'> = {
   copy: 'Copy source',
   copied: 'Copied',
   copyFailed: 'Copy failed',
@@ -13,7 +16,9 @@ exports.EN = {
   close: 'Close',
   failed: 'This diagram could not be rendered, so its source is shown instead.',
 }
-exports.ZH = {
+
+/** Chinese copy. */
+export const ZH: LocaleDictOf<'dsh-mermaid'> = {
   copy: '复制源码',
   copied: '已复制',
   copyFailed: '复制失败',
