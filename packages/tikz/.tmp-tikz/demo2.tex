@@ -1,0 +1,20 @@
+\documentclass[border=2pt]{standalone}
+\usepackage[UTF8]{ctex}
+\usepackage{tikz}
+\begin{document}
+\begin{tikzpicture}[
+  every node/.style={font=\small},
+  box/.style={
+    draw=black!50, rounded corners=4pt, line width=0.6pt,
+    minimum width=28mm, minimum height=13mm,
+    align=center, fill=#1
+  }
+]
+  \node[box=blue!8]    (a) at (0,0)   {输入\\[2pt]\scriptsize 原始文本};
+  \node[box=orange!12] (b) at (3.8,0) {处理\\[2pt]\scriptsize 切分与编码};
+  \node[box=green!10]  (c) at (7.6,0) {输出\\[2pt]\scriptsize 结构化结果};
+
+  \draw[->, black!55, line width=0.7pt] (a) -- (b);
+  \draw[->, black!55, line width=0.7pt] (b) -- (c);
+\end{tikzpicture}
+\end{document}

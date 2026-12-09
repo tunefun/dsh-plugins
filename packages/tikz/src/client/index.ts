@@ -61,6 +61,16 @@ type Outcome =
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'svg'; readonly svg: string; readonly natural: number | null }
 
+/**
+ * Display scale over a diagram's own size.
+ *
+ * A TikZ picture arrives sized in points (72 per inch) while the browser lays it out in CSS
+ * pixels (96 per inch), and a 12 cm drawing still leaves most of a chat column empty, so the
+ * card draws every diagram at this multiple of its intrinsic size, capped by the column
+ * width. Zoom percentages stay relative to it.
+ */
+const DISPLAY_SCALE = 1.6
+
 /** Scroll direction of one zoom step. */
 type ZoomDirection = 1 | -1
 
@@ -308,6 +318,16 @@ function intrinsicWidth(svg: string): number | null {
  * @param natural - the diagram's natural width, when known.
  * @returns the inline style carrying both custom properties.
  */
+/**
+ * Intrinsic width of a diagram as the card draws it.
+ * @param svg - the rendered SVG markup.
+ * @returns the display width in CSS pixels, or null when the markup carries none.
+ */
+function displayWidth(svg: string): number | null {
+  const base = intrinsicWidth(svg)
+  return base === null ? null : Math.round(base * DISPLAY_SCALE)
+}
+
 function zoomStyle(zoom: number, natural: number | null): CSSProperties {
   const style: Record<string, string | number> = { '--dsh-tikz-zoom': zoom / ZOOM_STEPS[0] }
   if (natural !== null) style['--dsh-tikz-natural'] = `${natural}px`
@@ -391,7 +411,7 @@ function load(url: string): Promise<Outcome> {
         return { kind: 'error', message }
       }
       const svg = sanitize(await response.text())
-      return { kind: 'svg', svg, natural: intrinsicWidth(svg) }
+      return { kind: 'svg', svg, natural: displayWidth(svg) }
     })
     .catch((): Outcome => ({ kind: 'unavailable' }))
     .then((result: Outcome) => {
@@ -677,7 +697,7 @@ function TikzViewer({ useViewer, t }: ViewerProps): ReactElement | null {
  */
 function ViewerDialog({ svg, translate }: { readonly svg: string; readonly translate?: Translate }): ReactElement {
   const [dragging, setDragging] = useState(false)
-  const natural = useMemo(() => intrinsicWidth(svg), [svg])
+  const natural = useMemo(() => displayWidth(svg), [svg])
   const body = useRef<HTMLDivElement | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const closeButton = useRef<HTMLButtonElement | null>(null)
