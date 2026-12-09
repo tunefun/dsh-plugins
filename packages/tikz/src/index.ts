@@ -128,9 +128,6 @@ const DEFAULT_CJK_PREAMBLE = '\\usepackage[UTF8]{ctex}'
 /** Engines this plugin can drive, as accepted by the `engine` config field. */
 const ENGINES = new Set(['auto', 'wasm', 'xelatex'])
 
-/** How long an unavailable local toolchain is trusted before the next probe. */
-const PROBE_TTL_MS = 30_000
-
 /**
  * What a `tikz` fence becomes and how to write one. Nothing else tells the agent that the
  * fence is drawn, so without this a diagram request would produce plain code.
@@ -199,8 +196,10 @@ let worker
 let jobId = 0
 /** Serial tail: one diagram compiles at a time, so one worker serves one job. */
 let tail = Promise.resolve()
-/** Last local-toolchain probe: its time and result, re-probed while unavailable. */
-let localBinaries
+/** The probed toolchain: undefined until the probe runs, then its result. */
+let localBinaries: { readonly xelatex: string; readonly dvisvgm: string } | undefined
+/** Whether the probe has run in this process. An absent toolchain is cached as well. */
+let localProbed = false
 
 /**
  * Report the facts a fence or a human needs without compiling a diagram.
@@ -531,52 +530,7 @@ function localDocument(source, settings) {
 }
 
 /**
- * Well-known directories a TeX distribution installs its binaries into.
- *
- * The Host process keeps the `PATH` it started with, so a TeX distribution installed later
- * is invisible there; these candidates let a fresh install be found without a restart and
- * without editing the profile patch.
- * @returns existing candidate directories, most specific first.
- */
-function defaultToolDirs() {
-  const candidates: string[] = []
-  if (process.platform === 'win32') {
-    const roots = [
-      process.env.LOCALAPPDATA === undefined ? undefined : join(process.env.LOCALAPPDATA, 'Programs'),
-      process.env.ProgramFiles,
-      process.env['ProgramFiles(x86)'],
-    ]
-    for (const root of roots) {
-      if (typeof root !== 'string' || root === '') continue
-      candidates.push(join(root, 'MiKTeX', 'miktex', 'bin', 'x64'))
-      candidates.push(join(root, 'MiKTeX', 'miktex', 'bin'))
-    }
-    for (const drive of ['D:\\', 'C:\\']) {
-      candidates.push(join(drive, 'Program Files', 'MiKTeX', 'miktex', 'bin', 'x64'))
-      candidates.push(join(drive, 'texlive'))
-    }
-  } else {
-    candidates.push(
-      '/Library/TeX/texbin',
-      '/usr/local/texlive/bin',
-      '/opt/homebrew/bin',
-      '/usr/local/bin',
-      '/usr/bin',
-    )
-  }
-  const found: string[] = []
-  for (const candidate of candidates) {
-    try {
-      if (statSync(candidate).isDirectory()) found.push(candidate)
-    } catch {
-      // Most candidates do not exist on any one machine.
-    }
-  }
-  return found
-}
-
-/**
- * Find one executable on the configured directory, the well-known TeX locations, then `PATH`.
+ * Find one executable in the configured directory, then on `PATH`.
  * @param name - the command name without an extension.
  * @param extraDir - a directory to search first, when configured.
  * @returns the absolute path, or undefined.
@@ -585,7 +539,6 @@ function findExecutable(name, extraDir) {
   const extensions = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
   const directories = [
     ...(extraDir === '' ? [] : [extraDir]),
-    ...defaultToolDirs(),
     ...(process.env.PATH ?? '').split(pathDelimiter).filter(directory => directory !== ''),
   ]
   for (const directory of directories) {
@@ -602,20 +555,21 @@ function findExecutable(name, extraDir) {
 }
 
 /**
- * Resolve the local XeLaTeX toolchain, remembering an unavailable probe for a short while.
+ * Resolve the local XeLaTeX toolchain once per process.
+ *
+ * Both outcomes are cached for the life of the module: a probe costs one stat per candidate
+ * path, and nothing on disk changes on its own. A TeX distribution installed later is found
+ * after the plugin restarts — a configuration save, a reload, or an app restart.
  * @param settings - the resolved plugin configuration.
- * @returns both executables, or undefined when the machine has no usable toolchain.
+ * @returns both executables, or undefined when this machine has no usable toolchain.
  */
-function localToolchain(settings) {
-  const now = Date.now()
-  if (localBinaries !== undefined && (localBinaries.value !== undefined || now - localBinaries.at < PROBE_TTL_MS)) {
-    return localBinaries.value
-  }
+function localToolchain(settings: Settings): { readonly xelatex: string; readonly dvisvgm: string } | undefined {
+  if (localProbed) return localBinaries
   const xelatex = findExecutable('xelatex', settings.texBinDir)
   const dvisvgm = findExecutable('dvisvgm', settings.texBinDir)
-  const value = xelatex !== undefined && dvisvgm !== undefined ? { xelatex, dvisvgm } : undefined
-  localBinaries = { at: now, value }
-  return value
+  localProbed = true
+  localBinaries = xelatex !== undefined && dvisvgm !== undefined ? { xelatex, dvisvgm } : undefined
+  return localBinaries
 }
 
 /**
@@ -891,7 +845,7 @@ function messageOf(error) {
  * Internal helpers exposed for this bundle's own checks. Not part of the plugin contract:
  * the Loader reads only `apply` and `Config`.
  */
-export const internals = { splitDocument, localDocument, findExecutable, engineFor, foreignCharacters, localDiagnosis, namespaceIds, defaultToolDirs }
+export const internals = { splitDocument, localDocument, findExecutable, engineFor, foreignCharacters, localDiagnosis, namespaceIds, }
 
 /**
  * Read or write this plugin's configuration for the Plugins page.

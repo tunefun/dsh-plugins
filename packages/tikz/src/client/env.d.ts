@@ -43,6 +43,7 @@ export type TikzLocaleKey =
   | 'saveFailed'
   | 'detected'
   | 'notDetected'
+  | 'detectCached'
   | 'readOnly'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {

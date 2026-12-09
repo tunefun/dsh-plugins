@@ -114,8 +114,10 @@ and no configuration: a `pgfplots` diagram simply works once a TeX distribution 
 
 Requirements: a TeX distribution providing `xelatex`, `dvisvgm`, `standalone`, `tikz`, and
 `ctex` (MiKTeX or TeX Live; MiKTeX users should enable automatic package installation, or
-the first compile stops on a missing-package prompt). The probe is cached for 30 s while
-absent, so a fresh install is picked up without restarting the app.
+the first compile stops on a missing-package prompt). The two tools are looked up in
+`texBinDir` and then on `PATH`, once per process: both outcomes are cached, so a freshly
+installed distribution is picked up when the plugin restarts — saving its configuration
+restarts it too.
 
 ## Configuration
 

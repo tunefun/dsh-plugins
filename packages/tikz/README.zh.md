@@ -99,8 +99,9 @@ SVG 不依赖任何字体），最后删除该目录。`GET /dsh-tikz/status` �
 装了 TeX 之后，一张 pgfplots 图直接就能画。
 
 依赖：一个提供 `xelatex`、`dvisvgm`、`standalone`、`tikz`、`ctex` 的 TeX 发行版（MiKTeX 或
-TeX Live；MiKTeX 建议打开自动安装宏包，否则首次编译会停在缺包提示上）。工具链缺失时的探测结果
-缓存 30 秒，所以新装好的 TeX 不用重启 app 就能被发现。
+TeX Live；MiKTeX 建议打开自动安装宏包，否则首次编译会停在缺包提示上）。两个可执行文件按
+`texBinDir`、`PATH` 的顺序查找，每个进程只探测一次：成功和失败都会缓存，所以新装好的 TeX
+要等插件重启后才被识别——在 Plugins 页保存一次配置也会重启它。
 
 ## 配置
 
