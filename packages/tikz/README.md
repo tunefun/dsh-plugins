@@ -11,22 +11,28 @@ involved.
 
 ## How it is built
 
-- `index.js` — Host half. Registers one same-origin route, `<origin>/dsh-tikz/`, and serves
-  `status`, `render/<base64url source>`, `fonts.css`, and the Computer Modern faces the SVG
-  references. Compilations are serialized and cached by content, and a failed compile is
-  reported with the first TeX error.
-- `tikz-worker.js` — the compile worker. Every diagram compiles on this thread, never on the
-  Host's: the engine drives TeX through `setTimeout` continuations over a WASM memory it
+The sources are TypeScript under `src/`; `pnpm run build` emits `lib/index.js` (Host),
+`lib/tikz-worker.js`, and `lib/client.js` (browser). The root `index.js` only re-exports the
+built Host module, because a directory install resolves to `<package>/index.js`.
+
+- `src/index.ts` — Host half. Registers one same-origin route, `<origin>/dsh-tikz/`, and
+  serves `status`, `render/<base64url source>`, `fonts.css`, and the Computer Modern faces
+  the SVG references. Compilations are serialized and cached by content, and a failed
+  compile is reported with the first TeX error. `Config` is a schemastery schema, so the
+  Loader validates every field and supplies its default.
+- `src/tikz-worker.ts` — the compile worker. Every diagram compiles on this thread, never on
+  the Host's: the engine drives TeX through `setTimeout` continuations over a WASM memory it
   drops when a run fails, and a late continuation can write into that freed memory. Inside a
   timer that throws is an uncaught exception, which would end the Host process. The worker
   confines it, and each failure discards the worker, so a damaged engine instance never
   serves another diagram.
-- `client.js` — Client half. Registers the `conversation.chat.markdown.fence` layer keyed
-  `tikz`, which is the same extension point the shipped `math`, `diff`, and `patch` layers
-  use. While a fence streams it shows the code block; once the message settles it asks the
-  Host route for the diagram, sanitizes the SVG, and inlines it. An unavailable Host route
-  leaves the code block in place and says so; a failed compile keeps the code block and adds
-  the TeX error beneath it.
+- `src/client/index.ts` — Client half, with `src/client/styles.ts` and `src/client/env.d.ts`
+  (the locale keys are a compile-time contract). Registers the
+  `conversation.chat.markdown.fence` layer keyed `tikz`, which is the same extension point
+  the shipped `math`, `diff`, and `patch` layers use. While a fence streams it shows the
+  code block; once the message settles it asks the Host route for the diagram, sanitizes the
+  SVG, and inlines it. An unavailable Host route leaves the code block in place and says so;
+  a failed compile keeps the code block and adds the TeX error beneath it.
 
 Routes are addressed relative to the document, never to an `http(s)` origin: Desktop loads
 the shell from `dsh-app://app` and its protocol handler forwards every non-asset path to the
@@ -62,7 +68,9 @@ when that path changes. `node_modules` here exists for standalone checks; an ins
 release gets `node-tikzjax` from the profile's own install.
 
 ```sh
-pnpm install                     # local checks only
+pnpm install                     # dependencies and the type packages
+pnpm run check                   # tsc --noEmit over src/ and src/client
+pnpm run build                   # writes lib/index.js, lib/tikz-worker.js, lib/client.js
 pnpm pack --pack-destination dist
 ```
 

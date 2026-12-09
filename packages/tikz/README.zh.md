@@ -10,14 +10,20 @@
 
 ## 组成
 
-- `index.js` — Host 半边。注册一条同源路由 `<origin>/dsh-tikz/`，提供 `status`、
+源码是 `src/` 下的 TypeScript，`pnpm run build` 产出 `lib/index.js`（Host）、
+`lib/tikz-worker.js` 与 `lib/client.js`（浏览器）。根目录的 `index.js` 只是转发到构建产物——
+目录安装会解析到 `<包>/index.js`。
+
+- `src/index.ts` — Host 半边。注册一条同源路由 `<origin>/dsh-tikz/`，提供 `status`、
   `render/<base64url 源码>`、`fonts.css`，以及 SVG 按字族名引用的 Computer Modern 字体文件。
-  编译串行执行、按内容缓存；失败时把第一条 TeX 报错返回给前端。
-- `tikz-worker.js` — 编译 worker。所有图形都在这个线程里编译，绝不跑在 Host 上：引擎用
+  编译串行执行、按内容缓存；失败时把第一条 TeX 报错返回给前端。`Config` 是 schemastery
+  schema，Loader 会据此校验每个字段并填入默认值。
+- `src/tikz-worker.ts` — 编译 worker。所有图形都在这个线程里编译，绝不跑在 Host 上：引擎用
   `setTimeout` 续跑 TeX，而一次失败后它会丢弃 WASM 内存，迟到的续跑仍会写那块已释放的内存；
   在定时器里抛出的是 uncaught exception，会直接结束 Host 进程。worker 把它关在独立线程里，
   并且**每次失败都丢弃该 worker**，坏掉的引擎实例不会继续服务下一张图。
-- `client.js` — Client 半边。注册 `conversation.chat.markdown.fence` 里 key 为 `tikz` 的层，
+- `src/client/index.ts` — Client 半边，配套 `src/client/styles.ts` 与 `src/client/env.d.ts`
+  （locale 键在编译期就是契约）。注册 `conversation.chat.markdown.fence` 里 key 为 `tikz` 的层，
   与内置的 `math`、`diff`、`patch` 层用的是同一个扩展点。围栏还在流式输出时显示代码块；
   消息落定后向 Host 路由取图，清洗 SVG 后内联。路由不可达时保留代码块并说明原因；
   编译失败时保留代码块，并在上方给出 TeX 报错。
@@ -50,7 +56,9 @@ profile 从打包好的 tarball 安装本插件，每个版本的模块路径都
 安装到 profile 的版本会用 profile 自己安装的 `node-tikzjax`。
 
 ```sh
-pnpm install                     # 仅本地自检
+pnpm install                     # 依赖与类型包
+pnpm run check                   # 对 src/ 与 src/client 跑 tsc --noEmit
+pnpm run build                   # 产出 lib/index.js、lib/tikz-worker.js、lib/client.js
 pnpm pack --pack-destination dist
 ```
 

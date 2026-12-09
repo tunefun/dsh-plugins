@@ -1,19 +1,19 @@
 {
   "name": "@local/tikz-diagrams",
-  "version": "1.7.1",
+  "version": "1.8.2",
   "private": true,
   "description": "Render ```tikz code fences in Chat as SVG diagrams with an embedded TeX engine.",
   "type": "module",
+  "main": "./lib/index.js",
   "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "tikz-worker.js",
-    "client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
@@ -21,15 +21,37 @@
     "README.md",
     "README.zh.md"
   ],
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "pack": "node build.mjs && pnpm pack --pack-destination dist"
+  },
   "dependencies": {
     "node-tikzjax": "1.0.5"
   },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-client-locale": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-slots": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "^3.19.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "esbuild": "^0.25.10",
+    "typescript": "^5.9.3"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-chat"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
     }
   }
 }
