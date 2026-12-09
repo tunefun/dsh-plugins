@@ -117,7 +117,9 @@ Requirements: a TeX distribution providing `xelatex`, `dvisvgm`, `standalone`, `
 the first compile stops on a missing-package prompt). The two tools are looked up in
 `texBinDir` and then on `PATH`, once per process: both outcomes are cached, so a freshly
 installed distribution is picked up when the plugin restarts — saving its configuration
-restarts it too.
+restarts it too. The probe runs asynchronously as the plugin starts, and the prompt section it
+feeds is registered only once the answer is known, so the first assembly after activation
+already carries the wording this machine needs.
 
 ## Configuration
 

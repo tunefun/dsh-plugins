@@ -17,8 +17,7 @@
  *   references by family name, served from the engine package instead of a CDN.
  */
 import { createRequire } from 'node:module'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { statSync } from 'node:fs'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { delimiter as pathDelimiter, dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -145,13 +144,15 @@ const PROMPT_BASE = [
 const PROMPT_ASCII_ONLY = 'Keep labels ASCII unless the user asks for another script, which needs a local TeX installation.'
 
 /**
- * Whether a fence with non-ASCII labels can compile here, mirroring {@link engineFor}: the
- * local toolchain must exist, and the configured engine must be allowed to use it.
+ * Section text for one probe outcome: the ASCII restriction is stated only where a non-ASCII
+ * label could not compile.
+ * @param toolchain - the resolved local toolchain.
  * @param settings - the resolved plugin configuration.
- * @returns true when non-ASCII text renders on this machine.
+ * @returns the text this machine's prompt carries.
  */
-function cjkAvailable(settings: Settings): boolean {
-  return settings.engine !== 'wasm' && localToolchain(settings) !== undefined
+function promptText(toolchain: Toolchain | undefined, settings: Settings): string {
+  const cjk = toolchain !== undefined && settings.engine !== 'wasm'
+  return cjk ? PROMPT_BASE : `${PROMPT_BASE} ${PROMPT_ASCII_ONLY}`
 }
 
 /**
@@ -196,10 +197,16 @@ let worker
 let jobId = 0
 /** Serial tail: one diagram compiles at a time, so one worker serves one job. */
 let tail = Promise.resolve()
-/** The probed toolchain: undefined until the probe runs, then its result. */
-let localBinaries: { readonly xelatex: string; readonly dvisvgm: string } | undefined
-/** Whether the probe has run in this process. An absent toolchain is cached as well. */
-let localProbed = false
+/** The two executables the local TeX backend needs. */
+interface Toolchain {
+  readonly xelatex: string
+  readonly dvisvgm: string
+}
+
+/** The probed toolchain: undefined until the probe settles, then its result. */
+let localBinaries: Toolchain | undefined
+/** The one probe of this process; both outcomes stay cached for its lifetime. */
+let localProbe: Promise<Toolchain | undefined> | undefined
 
 /**
  * Report the facts a fence or a human needs without compiling a diagram.
@@ -213,26 +220,16 @@ async function status(settings) {
   } catch {
     installed = false
   }
+  const toolchain = await probeToolchain(settings)
   return json(200, {
     plugin: 'tikz-diagrams',
     route: ROUTE_PREFIX,
     engine: installed ? 'tikzjax-wasm' : 'missing',
     configured: settings.engine,
-    local: describeLocal(settings),
+    local: toolchain === undefined ? null : { xelatex: toolchain.xelatex, dvisvgm: toolchain.dvisvgm },
     worker: worker !== undefined,
     cached: cache.size,
   })
-}
-
-/**
- * Describe the optional local toolchain for the status endpoint.
- * @param settings - the resolved plugin configuration.
- * @returns the resolved paths, or null when the machine has no usable toolchain.
- */
-function describeLocal(settings) {
-  const toolchain = localToolchain(settings)
-  if (toolchain === undefined) return null
-  return { xelatex: toolchain.xelatex, dvisvgm: toolchain.dvisvgm }
 }
 
 /**
@@ -265,7 +262,8 @@ async function render(encoded, settings) {
   if (size > settings.maxSourceBytes) {
     return json(413, { error: `the diagram source is ${size} bytes, above the ${settings.maxSourceBytes}-byte limit` })
   }
-  const engine = engineFor(source, settings)
+  const toolchain = await probeToolchain(settings)
+  const engine = engineFor(source, settings, toolchain)
   if (engine === undefined) {
     return json(503, {
       error: 'engine is set to xelatex but no local xelatex and dvisvgm were found (set texBinDir or install a TeX distribution)',
@@ -280,7 +278,7 @@ async function render(encoded, settings) {
     }
   }
   const key = createHash('sha1')
-    .update(`${settings.engine}\u0000${localToolchain(settings) === undefined ? 'wasm' : 'local'}\u0000${settings.tikzLibraries}\u0000${settings.addToPreamble}\u0000${settings.cjkPreamble}\u0000${source}`)
+    .update(`${settings.engine}\u0000${toolchain === undefined ? 'wasm' : 'local'}\u0000${settings.tikzLibraries}\u0000${settings.addToPreamble}\u0000${settings.cjkPreamble}\u0000${source}`)
     .digest('hex')
   const cached = cache.get(key)
   if (cached !== undefined) return svg(cached)
@@ -296,15 +294,15 @@ async function render(encoded, settings) {
   const job = (async () => {
     let built
     if (engine === 'xelatex') {
-      built = themeNeutral(await compileLocal(source, settings, key.slice(0, 8)))
+      built = themeNeutral(await compileLocal(source, settings, key.slice(0, 8), toolchain as Toolchain))
     } else {
       try {
         built = await compile(source, settings)
       } catch (error) {
         // A diagram the embedded engine cannot typeset, such as one needing pgfplots, goes
         // to the local toolchain when the machine has one, so no configuration is required.
-        if (settings.engine !== 'auto' || localToolchain(settings) === undefined || !capabilityFailure(error)) throw error
-        built = themeNeutral(await compileLocal(source, settings, key.slice(0, 8)))
+        if (settings.engine !== 'auto' || toolchain === undefined || !capabilityFailure(error)) throw error
+        built = themeNeutral(await compileLocal(source, settings, key.slice(0, 8), toolchain))
       }
     }
     remember(key, built, settings.cacheEntries)
@@ -535,7 +533,7 @@ function localDocument(source, settings) {
  * @param extraDir - a directory to search first, when configured.
  * @returns the absolute path, or undefined.
  */
-function findExecutable(name, extraDir) {
+async function findExecutable(name: string, extraDir: string): Promise<string | undefined> {
   const extensions = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
   const directories = [
     ...(extraDir === '' ? [] : [extraDir]),
@@ -545,7 +543,7 @@ function findExecutable(name, extraDir) {
     for (const extension of extensions) {
       const candidate = join(directory, `${name}${extension}`)
       try {
-        if (statSync(candidate).isFile()) return candidate
+        if ((await stat(candidate)).isFile()) return candidate
       } catch {
         // A missing candidate is the expected case on most of the PATH.
       }
@@ -555,21 +553,24 @@ function findExecutable(name, extraDir) {
 }
 
 /**
- * Resolve the local XeLaTeX toolchain once per process.
+ * The local XeLaTeX toolchain, probed once per process.
  *
- * Both outcomes are cached for the life of the module: a probe costs one stat per candidate
- * path, and nothing on disk changes on its own. A TeX distribution installed later is found
+ * The scan runs asynchronously from activation, so it never blocks the event loop, and both
+ * outcomes are cached for the life of the module. A TeX distribution installed later is found
  * after the plugin restarts — a configuration save, a reload, or an app restart.
  * @param settings - the resolved plugin configuration.
  * @returns both executables, or undefined when this machine has no usable toolchain.
  */
-function localToolchain(settings: Settings): { readonly xelatex: string; readonly dvisvgm: string } | undefined {
-  if (localProbed) return localBinaries
-  const xelatex = findExecutable('xelatex', settings.texBinDir)
-  const dvisvgm = findExecutable('dvisvgm', settings.texBinDir)
-  localProbed = true
-  localBinaries = xelatex !== undefined && dvisvgm !== undefined ? { xelatex, dvisvgm } : undefined
-  return localBinaries
+function probeToolchain(settings: Settings): Promise<Toolchain | undefined> {
+  localProbe ??= (async () => {
+    const [xelatex, dvisvgm] = await Promise.all([
+      findExecutable('xelatex', settings.texBinDir),
+      findExecutable('dvisvgm', settings.texBinDir),
+    ])
+    localBinaries = xelatex !== undefined && dvisvgm !== undefined ? { xelatex, dvisvgm } : undefined
+    return localBinaries
+  })()
+  return localProbe
 }
 
 /**
@@ -635,11 +636,7 @@ function namespaceIds(svg, prefix) {
  * @param prefix - the per-diagram id prefix.
  * @returns the SVG markup.
  */
-async function compileLocal(source, settings, prefix) {
-  const toolchain = localToolchain(settings)
-  if (toolchain === undefined) {
-    throw new Error('no local xelatex and dvisvgm were found on PATH (set texBinDir or install a TeX distribution)')
-  }
+async function compileLocal(source: string, settings: Settings, prefix: string, toolchain: Toolchain): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-tikz-'))
   const tex = join(directory, 'input.tex')
   const pdf = join(directory, 'input.pdf')
@@ -709,13 +706,16 @@ function localDiagnosis(log, output, fallback = 'the local XeLaTeX engine could 
  * @param settings - the resolved plugin configuration.
  * @returns `xelatex` or `wasm`, or undefined when the requested engine is unavailable.
  */
-function engineFor(source, settings) {
+function engineFor(
+  source: string,
+  settings: Settings,
+  toolchain: Toolchain | undefined,
+): 'wasm' | 'xelatex' | undefined {
   if (settings.engine === 'wasm') return 'wasm'
-  const local = localToolchain(settings)
-  if (settings.engine === 'xelatex') return local === undefined ? undefined : 'xelatex'
+  if (settings.engine === 'xelatex') return toolchain === undefined ? undefined : 'xelatex'
   // `auto`: the embedded engine stays the default, and only a diagram it cannot typeset
   // (CJK and other non-ASCII text) is routed to a local toolchain when one exists.
-  if (local !== undefined && foreignCharacters(source).length > 0) return 'xelatex'
+  if (toolchain !== undefined && foreignCharacters(source).length > 0) return 'xelatex'
   return 'wasm'
 }
 
@@ -862,7 +862,7 @@ export const internals = { splitDocument, localDocument, findExecutable, engineF
 async function handleConfig(request, response, settings, tools) {
   const method = request.method ?? 'GET'
   if (method === 'GET' || method === 'HEAD') {
-    const local = localToolchain(settings)
+    const local = await probeToolchain(settings)
     writeJson(response, 200, {
       values: settings,
       local: local === undefined ? null : { xelatex: local.xelatex, dvisvgm: local.dvisvgm },
@@ -954,11 +954,23 @@ export function apply(ctx: HostContext, config: Settings): void {
   const tools = { entry: () => entry, editor }
   // One worker serves this plugin only; unloading the plugin ends it.
   ctx.effect(() => () => dropWorker(), 'tikz-diagrams: compile worker')
+  // The probe starts with the plugin, off the event loop; the section waits for its answer.
+  const probe = probeToolchain(settings)
   ctx.inject(['systemPrompt'], promptCtx => {
-    promptCtx.effect(
-      () => promptCtx.systemPrompt.section({ name: 'plugin:tikz-diagrams', order: 9500, text: () => (cjkAvailable(settings) ? PROMPT_BASE : `${PROMPT_BASE} ${PROMPT_ASCII_ONLY}`) }),
-      'tikz-diagrams: prompt section',
-    )
+    let dispose
+    let cancelled = false
+    promptCtx.effect(() => () => {
+      cancelled = true
+      dispose?.()
+    }, 'tikz-diagrams: prompt section')
+    void probe.then((toolchain) => {
+      if (cancelled) return
+      dispose = promptCtx.systemPrompt.section({
+        name: 'plugin:tikz-diagrams',
+        order: 9500,
+        text: promptText(toolchain, settings),
+      })
+    })
   })
   ctx.inject(['webServer'], webCtx => {
     webCtx.effect(
