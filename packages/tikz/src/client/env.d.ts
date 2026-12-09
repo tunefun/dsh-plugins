@@ -13,6 +13,8 @@ export type TikzLocaleKey =
   | 'copyFailed'
   | 'prevPage'
   | 'nextPage'
+  | 'render'
+  | 'source'
   | 'rendering'
   | 'diagram'
   | 'zoomIn'

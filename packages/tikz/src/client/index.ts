@@ -154,6 +154,8 @@ const EN = {
   copyFailed: 'Copy failed',
   prevPage: 'Previous page',
   nextPage: 'Next page',
+  render: 'Render',
+  source: 'Source',
   rendering: 'Rendering diagram…',
   diagram: 'TikZ diagram',
   zoomIn: 'Zoom in',
@@ -196,6 +198,8 @@ const ZH = {
   copyFailed: '复制失败',
   prevPage: '上一页',
   nextPage: '下一页',
+  render: '渲染',
+  source: '源码',
   rendering: '正在渲染图表…',
   diagram: 'TikZ 示意图',
   zoomIn: '放大',
@@ -564,13 +568,16 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
   const [copyState, setCopyState] = useState<CopyState>(null)
   const [pageIndex, setPageIndex] = useState(0)
+  // A document fence starts as its source: compiling every page up front would cost
+  // seconds for a document nobody asked to see. TikZ drawings render straight away.
+  const [showSource, setShowSource] = useState(mode !== 'tikz')
   const copyTimer = useRef(0)
   const canvas = useRef<HTMLDivElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(canvas)
   const renderId = useMemo(() => `dsh-tikz-${++renderSequence}`, [])
 
   useEffect(() => {
-    if (url === null || streaming) return undefined
+    if (url === null || streaming || showSource) return undefined
     const done = settled.get(url)
     if (done !== undefined) {
       setState(done)
@@ -584,7 +591,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     return () => {
       cancelled = true
     }
-  }, [url, streaming])
+  }, [url, streaming, showSource])
 
   // An expanded card cannot outlive its own fence: closing it with the row.
   useEffect(() => () => {
@@ -599,6 +606,29 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   const ready = current !== null
 
   useWheelZoom(canvas, step, ready)
+
+  const toggle = mode === 'tikz'
+    ? null
+    : h('button', {
+      type: 'button',
+      className: styles.action,
+      'aria-pressed': showSource ? 'false' : 'true',
+      onClick: () => setShowSource(current => !current),
+    }, showSource ? text(translate, 'render') : text(translate, 'source'))
+
+  if (showSource) {
+    return h(
+      'div',
+      { className: styles.root },
+      h(
+        'div',
+        { className: styles.banner },
+        h('span', { className: styles.label }, label),
+        h('span', { className: styles.actions }, toggle),
+      ),
+      source ?? null,
+    )
+  }
 
   const onCopy = useCallback(() => {
     void copyText(code).then((ok) => {
@@ -669,6 +699,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
             }, '›'),
           )
           : null,
+        toggle,
         ready ? zoomControls(translate, zoom, step, reset) : null,
         ready
           ? h('button', {
