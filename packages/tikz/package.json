@@ -1,6 +1,6 @@
 {
   "name": "@local/tikz-diagrams",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "private": true,
   "description": "Render ```tikz code fences in Chat as SVG diagrams with an embedded TeX engine.",
   "type": "module",

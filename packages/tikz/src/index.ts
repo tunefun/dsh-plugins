@@ -97,7 +97,7 @@ interface HostContext {
 /** Services a scoped child context of {@link HostContext} exposes to this plugin. */
 interface HostChildContext extends HostContext {
   readonly systemPrompt: {
-    section(input: { name: string; order: number; text: string }): () => void
+    section(input: { name: string; order: number; text: string | (() => string) }): () => void
   }
   readonly webServer: {
     register(route: {
@@ -132,18 +132,30 @@ const ENGINES = new Set(['auto', 'wasm', 'xelatex'])
 const PROBE_TTL_MS = 30_000
 
 /**
- * Model-facing note that makes the fence usable: nothing else tells the agent that a
- * `tikz` fence is drawn as a diagram, so a diagram request would produce plain code.
- *
- * It stays true on a machine without any TeX distribution — the local toolchain is optional —
- * which is why both the non-ASCII and the missing-package sentences are conditional.
+ * What a `tikz` fence becomes and how to write one. Nothing else tells the agent that the
+ * fence is drawn, so without this a diagram request would produce plain code.
  */
-const PROMPT_TEXT = [
+const PROMPT_BASE = [
   'A ```tikz code fence is rendered as an SVG drawing in Chat, so use one when a diagram',
   'explains better than prose. Write the drawing inside the fence (a `tikzpicture`',
-  'environment is enough, no LaTeX preamble); the harness compiles it locally. Keep labels',
-  'ASCII unless the user asks for another script, which needs a local TeX installation.',
+  'environment is enough, no LaTeX preamble); the harness compiles it locally.',
 ].join(' ')
+
+/**
+ * Added only where a non-ASCII label cannot be typeset, because that failure appears in the
+ * UI alone: the agent never sees it and so cannot correct itself.
+ */
+const PROMPT_ASCII_ONLY = 'Keep labels ASCII unless the user asks for another script, which needs a local TeX installation.'
+
+/**
+ * Whether a fence with non-ASCII labels can compile here, mirroring {@link engineFor}: the
+ * local toolchain must exist, and the configured engine must be allowed to use it.
+ * @param settings - the resolved plugin configuration.
+ * @returns true when non-ASCII text renders on this machine.
+ */
+function cjkAvailable(settings: Settings): boolean {
+  return settings.engine !== 'wasm' && localToolchain(settings) !== undefined
+}
 
 /**
  * Fields the patch row accepts under `config`. Schemastery also supplies the Standard
@@ -990,7 +1002,7 @@ export function apply(ctx: HostContext, config: Settings): void {
   ctx.effect(() => () => dropWorker(), 'tikz-diagrams: compile worker')
   ctx.inject(['systemPrompt'], promptCtx => {
     promptCtx.effect(
-      () => promptCtx.systemPrompt.section({ name: 'plugin:tikz-diagrams', order: 9500, text: PROMPT_TEXT }),
+      () => promptCtx.systemPrompt.section({ name: 'plugin:tikz-diagrams', order: 9500, text: () => (cjkAvailable(settings) ? PROMPT_BASE : `${PROMPT_BASE} ${PROMPT_ASCII_ONLY}`) }),
       'tikz-diagrams: prompt section',
     )
   })
