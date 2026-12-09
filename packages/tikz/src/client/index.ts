@@ -61,6 +61,9 @@ type Outcome =
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'svg'; readonly svg: string; readonly natural: number | null }
 
+/** Which compiler a fence layer asks for. */
+type FenceMode = 'tikz' | 'latex'
+
 /** Scroll direction of one zoom step. */
 type ZoomDirection = 1 | -1
 
@@ -70,6 +73,10 @@ interface DiagramProps {
   readonly source: ReactNode
   readonly translate?: Translate
   readonly streaming: boolean
+  /** Which route compiles the fence: a TikZ drawing or a whole LaTeX document. */
+  readonly mode: FenceMode
+  /** Banner label of this layer. */
+  readonly label: string
 }
 
 /** Props of one configuration row. */
@@ -538,8 +545,8 @@ function zoomControls(translate: Translate | undefined, zoom: number, step: (dir
  * the streaming flag.
  * @returns the card, or the source with an error card.
  */
-function Diagram({ code, source, translate, streaming }: DiagramProps): ReactElement {
-  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`render/${encode(code)}`)), [code])
+function Diagram({ code, source, translate, streaming, mode, label }: DiagramProps): ReactElement {
+  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`${mode === 'latex' ? 'page' : 'render'}/${encode(code)}`)), [code, mode])
   const initial = url === null ? undefined : settled.get(url)
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
   const [copyState, setCopyState] = useState<CopyState>(null)
@@ -619,7 +626,7 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
     h(
       'div',
       { className: styles.banner },
-      h('span', { className: styles.label }, LABEL),
+      h('span', { className: styles.label }, label),
       h(
         'span',
         { className: styles.actions },
@@ -650,11 +657,13 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
  * @param props - the fence, the wrapped content, and the locale seat.
  * @returns the rendered diagram or the untouched code block.
  */
-function TikzFence(props: FenceProps): ReactNode {
-  const { code, streaming, children, t } = props
-  const body = typeof code === 'string' ? code : ''
-  if (streaming || body.trim() === '') return children ?? null
-  return h(Diagram, { code: body, source: children ?? null, translate: t, streaming: Boolean(streaming) })
+function makeFence(mode: FenceMode, label: string): (props: FenceProps) => ReactNode {
+  return function Fence(props: FenceProps): ReactNode {
+    const { code, streaming, children, t } = props
+    const body = typeof code === 'string' ? code : ''
+    if (streaming || body.trim() === '') return children ?? null
+    return h(Diagram, { code: body, source: children ?? null, translate: t, streaming: Boolean(streaming), mode, label })
+  }
 }
 
 /**
@@ -1035,17 +1044,19 @@ export const inject: string[] = ['slots', 'locale']
  * @param ctx - the client plugin context.
  */
 export function apply(ctx: ClientContext): void {
-    ctx.slots.inject('conversation.chat.markdown.fence', () =>
-      ctx.slots.register(
-        {
-          name: 'conversation.chat.markdown.fence',
-          key: 'tikz',
-          id: '@local/tikz-diagrams/fence/tikz',
-          locale: NS,
-        },
-        TikzFence,
-      ),
-    )
+    for (const [mode, label] of [['tikz', 'TikZ'], ['latex', 'LaTeX']] as const) {
+      ctx.slots.inject('conversation.chat.markdown.fence', () =>
+        ctx.slots.register(
+          {
+            name: 'conversation.chat.markdown.fence',
+            key: mode,
+            id: `@local/tikz-diagrams/fence/${mode}`,
+            locale: NS,
+          },
+          makeFence(mode, label),
+        ),
+      )
+    }
     ctx.slots.inject('shell.overlay', () =>
       ctx.slots.register(
         {

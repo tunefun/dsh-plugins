@@ -152,6 +152,8 @@ The patch row accepts these fields under `config`:
   rejects such a fence up front with a message naming the characters, and the prompt section
   asks the agent for ASCII labels unless the user wants another script.
 - A diagram renders after its fence stops streaming, not while it is being written.
+- A ` latex ` fence typesets a whole page through the same local toolchain: it is the way to
+  show a short document, a proof, or a table, and it needs xelatex and dvisvgm.
 - A failed or timed-out compile discards the compile worker, so the next diagram pays the
   engine start again (a few seconds); successful diagrams reuse the warm worker.
 - The route is reachable without the page session, like every named route on the local Web
