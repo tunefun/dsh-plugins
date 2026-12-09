@@ -20,7 +20,7 @@ import {
   useState,
 } from 'react'
 import type { ChangeEvent as ReactChangeEvent, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode, RefObject } from 'react'
-import STYLES from './styles.css'
+import styles from './styles.module.css'
 import type { TikzLocaleKey } from './env.d.ts'
 
 /** Translate seat of this plugin's namespace, as the slot framework binds it. */
@@ -320,7 +320,7 @@ function installStyles(): () => void {
   const element = document.createElement('style')
   element.setAttribute('data-plugin', '@local/tikz-diagrams')
   element.setAttribute('data-plugin-css', '@local/tikz-diagrams')
-  element.textContent = STYLES
+  element.textContent = __TIKZ_CSS__
   document.head.append(element)
   return () => {
     element.remove()
@@ -501,20 +501,20 @@ function text(translate: Translate | undefined, key: TikzLocaleKey): string {
 function zoomControls(translate: Translate | undefined, zoom: number, step: (direction: ZoomDirection) => void, reset: () => void): ReactElement {
   return h(
     'span',
-    { className: 'dsh-tikz__zoom', title: text(translate, 'zoomHint') },
+    { className: styles.zoom, title: text(translate, 'zoomHint') },
     h('button', {
       type: 'button',
-      className: 'dsh-tikz__action',
+      className: styles.action,
       onClick: () => {
         step(-1)
       },
       disabled: zoom === ZOOM_STEPS[0],
       'aria-label': text(translate, 'zoomOut'),
     }, '−'),
-    h('span', { className: 'dsh-tikz__zoom-level', 'aria-live': 'polite' }, `${zoom}%`),
+    h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${zoom}%`),
     h('button', {
       type: 'button',
-      className: 'dsh-tikz__action',
+      className: styles.action,
       onClick: () => {
         step(1)
       },
@@ -525,7 +525,7 @@ function zoomControls(translate: Translate | undefined, zoom: number, step: (dir
       ? null
       : h('button', {
         type: 'button',
-        className: 'dsh-tikz__action',
+        className: styles.action,
         onClick: reset,
         'aria-label': text(translate, 'fit'),
       }, text(translate, 'fit')),
@@ -592,9 +592,9 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
     const failed = state.kind === 'error'
     const notice = h(
       'div',
-      { className: 'dsh-tikz__error', role: 'note' },
-      h('p', { className: 'dsh-tikz__error-title' }, text(translate, failed ? 'failed' : 'unavailable')),
-      failed ? h('pre', { className: 'dsh-tikz__error-detail' }, state.message) : null,
+      { className: styles.error, role: 'note' },
+      h('p', { className: styles.errorTitle }, text(translate, failed ? 'failed' : 'unavailable')),
+      failed ? h('pre', { className: styles.errorDetail }, state.message) : null,
     )
     if (source === null) return notice
     // The reason reads first, then the source it refers to.
@@ -605,43 +605,43 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
   const body = ready
     ? h('div', {
       ref: canvas,
-      className: 'dsh-tikz__canvas',
+      className: styles.canvas,
       role: 'group',
       'aria-label': text(translate, 'diagram'),
       'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
       style: zoomStyle(zoom, state.natural ?? null),
       dangerouslySetInnerHTML: { __html: state.svg },
     })
-    : h('div', { className: 'dsh-tikz__canvas dsh-tikz__status' }, text(translate, 'rendering'))
+    : h('div', { className: `${styles.canvas} ${styles.status}` }, text(translate, 'rendering'))
   return h(
     'div',
-    { className: 'dsh-tikz' },
+    { className: styles.root },
     h(
       'div',
-      { className: 'dsh-tikz__banner' },
-      h('span', { className: 'dsh-tikz__label' }, LABEL),
+      { className: styles.banner },
+      h('span', { className: styles.label }, LABEL),
       h(
         'span',
-        { className: 'dsh-tikz__actions' },
+        { className: styles.actions },
         ready ? zoomControls(translate, zoom, step, reset) : null,
         ready
           ? h('button', {
             type: 'button',
-            className: 'dsh-tikz__action',
+            className: styles.action,
             onClick: onExpand,
             'aria-label': text(translate, 'expand'),
           }, text(translate, 'expand'))
           : null,
         h(
           'button',
-          { type: 'button', className: 'dsh-tikz__action', onClick: onCopy, 'aria-live': 'polite' },
+          { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
           text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
         ),
       ),
     ),
     body,
     // Text alternative: the rendered SVG carries no accessible name of its own.
-    h('pre', { className: 'dsh-tikz__source' }, code),
+    h('pre', { className: styles.source }, code),
   )
 }
 
@@ -769,22 +769,22 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
 
   return h(
     'div',
-    { className: 'dsh-tikz__viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': text(translate, 'diagram') },
-    h('div', { className: 'dsh-tikz__viewer-mask', onClick: closeViewer, 'aria-hidden': 'true' }),
+    { className: styles.viewer, role: 'dialog', 'aria-modal': 'true', 'aria-label': text(translate, 'diagram') },
+    h('div', { className: styles.viewerMask, onClick: closeViewer, 'aria-hidden': 'true' }),
     h(
       'div',
-      { className: 'dsh-tikz__viewer-panel', ref: panel, onClick: stopInsidePanel },
+      { className: styles.viewerPanel, ref: panel, onClick: stopInsidePanel },
       h(
         'div',
-        { className: 'dsh-tikz__banner dsh-tikz__viewer-header' },
-        h('span', { className: 'dsh-tikz__label' }, LABEL),
+        { className: `${styles.banner} ${styles.viewerHeader}` },
+        h('span', { className: styles.label }, LABEL),
         h(
           'span',
-          { className: 'dsh-tikz__actions' },
+          { className: styles.actions },
           zoomControls(translate, zoom, step, reset),
           h('button', {
             type: 'button',
-            className: 'dsh-tikz__action',
+            className: styles.action,
             onClick: closeViewer,
             'aria-label': text(translate, 'close'),
             ref: closeButton,
@@ -793,7 +793,7 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
       ),
       h('div', {
         ref: body,
-        className: 'dsh-tikz__viewer-body',
+        className: styles.viewerBody,
         'data-dragging': dragging ? 'true' : 'false',
         'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
         style: zoomStyle(zoom, natural),
@@ -830,10 +830,10 @@ function configUrl(): string {
 function Field({ label, control, hint, footer }: FieldProps): ReactElement {
   return h(
     'div',
-    { className: 'dsh-tikz-field' },
-    h('span', { className: 'dsh-tikz-field-label' }, label),
+    { className: styles.field },
+    h('span', { className: styles.fieldLabel }, label),
     control,
-    hint === undefined ? null : h('p', { className: 'dsh-tikz-hint' }, hint),
+    hint === undefined ? null : h('p', { className: styles.hint }, hint),
     footer === undefined ? null : footer,
   )
 }
@@ -940,13 +940,13 @@ function ConfigPage({ view, t }: ConfigPageProps): ReactElement | null {
 
   return h(
     'div',
-    { className: 'dsh-tikz-form' },
+    { className: styles.form },
     h(Field, {
       label: text(t, 'configEngine'),
       control: h(
         'select',
         {
-          className: 'dsh-tikz-control',
+          className: styles.control,
           value: values?.engine ?? 'auto',
           disabled: busy,
           onChange: (event: ReactChangeEvent<HTMLSelectElement>) => update('engine', event.target.value),
@@ -956,13 +956,13 @@ function ConfigPage({ view, t }: ConfigPageProps): ReactElement | null {
         h('option', { value: 'xelatex' }, text(t, 'engineXelatex')),
       ),
       hint: text(t, 'engineHint'),
-      footer: h('p', { className: 'dsh-tikz-hint' }, detection),
+      footer: h('p', { className: styles.hint }, detection),
     }),
     h(Field, {
       label: text(t, 'configTexBinDir'),
       control: h('input', {
         type: 'text',
-        className: 'dsh-tikz-control',
+        className: styles.control,
         value: values?.texBinDir ?? '',
         disabled: busy,
         placeholder: text(t, 'texBinDirPlaceholder'),
@@ -974,7 +974,7 @@ function ConfigPage({ view, t }: ConfigPageProps): ReactElement | null {
       label: text(t, 'configCjkPreamble'),
       control: h('input', {
         type: 'text',
-        className: 'dsh-tikz-control',
+        className: styles.control,
         value: values?.cjkPreamble ?? '',
         disabled: busy,
         onChange: (event: ReactChangeEvent<HTMLInputElement>) => update('cjkPreamble', event.target.value),
@@ -985,7 +985,7 @@ function ConfigPage({ view, t }: ConfigPageProps): ReactElement | null {
       label: text(t, 'configLocalPackages'),
       control: h('input', {
         type: 'text',
-        className: 'dsh-tikz-control',
+        className: styles.control,
         value: values?.localPackages ?? '',
         disabled: busy,
         placeholder: 'pgfplots, circuitikz',
@@ -998,29 +998,29 @@ function ConfigPage({ view, t }: ConfigPageProps): ReactElement | null {
       control: h('input', {
         type: 'number',
         min: 1,
-        className: 'dsh-tikz-control',
+        className: styles.control,
         'data-invalid': timeoutInvalid ? 'true' : 'false',
         value: values?.timeoutMs ?? '',
         disabled: busy,
         onChange: (event: ReactChangeEvent<HTMLInputElement>) => update('timeoutMs', event.target.value),
       }),
       hint: text(t, 'timeoutHint'),
-      footer: timeoutInvalid ? h('p', { className: 'dsh-tikz-invalid' }, text(t, 'timeoutInvalid')) : null,
+      footer: timeoutInvalid ? h('p', { className: styles.invalid }, text(t, 'timeoutInvalid')) : null,
     }),
     h(
       'div',
-      { className: 'dsh-tikz-actions' },
+      { className: styles.actionsRow },
       h('button', {
         type: 'button',
-        className: 'dsh-tikz-button',
+        className: styles.button,
         onClick: save,
         disabled: busy || !writable || timeoutInvalid,
       }, phase === 'saving' ? text(t, 'saving') : text(t, 'save')),
-      saved ? h('span', { className: 'dsh-tikz-hint' }, text(t, 'saved')) : null,
+      saved ? h('span', { className: styles.hint }, text(t, 'saved')) : null,
       error === ''
         ? null
-        : h('span', { className: 'dsh-tikz-invalid' }, `${text(t, 'saveFailed')}: ${error}`),
-      writable ? null : h('span', { className: 'dsh-tikz-hint' }, text(t, 'readOnly')),
+        : h('span', { className: styles.invalid }, `${text(t, 'saveFailed')}: ${error}`),
+      writable ? null : h('span', { className: styles.hint }, text(t, 'readOnly')),
     ),
   )
 }

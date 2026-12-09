@@ -1,10 +1,10 @@
-.dsh-tikz {
+.root {
   position: relative;
   background: var(--dsw-alias-markdown-code-block);
   border-radius: var(--dsw-radius-lg);
   color: var(--dsw-alias-label-primary);
 }
-.dsh-tikz__banner {
+.banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -16,27 +16,27 @@
   font: 11px/18px var(--dsw-font-family);
   color: var(--dsw-alias-label-secondary);
 }
-.dsh-tikz__label {
+.label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dsh-tikz__actions {
+.actions {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.dsh-tikz__zoom {
+.zoom {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
-.dsh-tikz__zoom-level {
+.zoomLevel {
   min-width: 36px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.dsh-tikz__action {
+.action {
   flex: none;
   margin: 0;
   padding: 2px 6px;
@@ -47,31 +47,31 @@
   font: inherit;
   cursor: pointer;
 }
-.dsh-tikz__action:hover {
+.action:hover {
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-bg-layer-1);
 }
-.dsh-tikz__action:disabled {
+.action:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.dsh-tikz__action:disabled:hover {
+.action:disabled:hover {
   color: inherit;
   background: none;
 }
-.dsh-tikz__action:focus-visible {
+.action:focus-visible {
   outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
 }
-.dsh-tikz__canvas {
+.canvas {
   display: flex;
   padding: 16px;
   overflow-x: auto;
   border-bottom-left-radius: var(--dsw-radius-lg);
   border-bottom-right-radius: var(--dsw-radius-lg);
 }
-.dsh-tikz__canvas > svg,
-.dsh-tikz__viewer-body > svg {
+.canvas > svg,
+.viewerBody > svg {
   display: block;
   flex: none;
   /* Auto margins centre the artwork while it fits and collapse to zero once it
@@ -83,33 +83,33 @@
 /* The card keeps a small diagram at its natural size instead of blowing it up to
    the message width; the viewer is there to use the space, bounded so a two-node
    diagram cannot fill a wide screen. */
-.dsh-tikz__canvas > svg {
+.canvas > svg {
   width: min(
 calc(100% * var(--dsh-tikz-zoom, 1)),
 calc(var(--dsh-tikz-natural, 100%) * var(--dsh-tikz-zoom, 1))
   );
 }
-.dsh-tikz__viewer-body > svg {
+.viewerBody > svg {
   width: min(
 calc(100% * var(--dsh-tikz-zoom, 1)),
 calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   );
 }
 /* A zoomed diagram scrolls both ways inside a bounded card. */
-.dsh-tikz__canvas[data-zoomed='true'] {
+.canvas[data-zoomed='true'] {
   max-height: 70vh;
   overflow: auto;
 }
-.dsh-tikz__status {
+.status {
   font: 11px/18px var(--dsw-font-family);
   color: var(--dsw-alias-label-secondary);
 }
-.dsh-tikz__note {
+.note {
   padding: 9px 14px;
   font: 11px/18px var(--dsw-font-family);
   color: var(--dsw-alias-label-secondary);
 }
-.dsh-tikz__source {
+.source {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -120,7 +120,7 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   white-space: pre;
   border: 0;
 }
-.dsh-tikz__error {
+.error {
   margin: 0 0 8px;
   padding: 10px 14px;
   background: var(--dsw-alias-markdown-code-block);
@@ -128,11 +128,11 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   color: var(--dsw-alias-state-error-primary);
   font: 11px/18px var(--dsw-font-family);
 }
-.dsh-tikz__error-title {
+.errorTitle {
   margin: 0;
   font: inherit;
 }
-.dsh-tikz__error-detail {
+.errorDetail {
   margin: 6px 0 0;
   max-height: 200px;
   overflow: auto;
@@ -141,7 +141,7 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.dsh-tikz__viewer {
+.viewer {
   pointer-events: auto;
   position: fixed;
   inset: 0;
@@ -151,13 +151,13 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   justify-content: center;
   padding: max(24px, var(--dsh-frame-overlay-top, 24px)) 24px;
 }
-.dsh-tikz__viewer-mask {
+.viewerMask {
   position: absolute;
   inset: var(--dsh-frame-chrome-top, 0px) 0 0;
   background: var(--dsw-alias-bg-mask-1);
   backdrop-filter: var(--dsw-mask-blur);
 }
-.dsh-tikz__viewer-panel {
+.viewerPanel {
   position: relative;
   z-index: 1;
   display: flex;
@@ -170,10 +170,10 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   box-shadow: var(--dsw-elevation-prominent);
 }
 /* The panel clips to its own radius, so its banner strip carries none. */
-.dsh-tikz__viewer-header {
+.viewerHeader {
   border-radius: 0;
 }
-.dsh-tikz__viewer-body {
+.viewerBody {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -182,31 +182,31 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   background: var(--dsw-alias-markdown-code-block);
   cursor: grab;
 }
-.dsh-tikz__viewer-body[data-dragging='true'] {
+.viewerBody[data-dragging='true'] {
   cursor: grabbing;
 }
 /* The configuration page copies the shipped settings form: one field per row, a hairline
    between rows, a 13px label above its control, and the hint under it in tertiary ink. */
-.dsh-tikz-form {
+.form {
   display: flex;
   flex-direction: column;
 }
-.dsh-tikz-field {
+.field {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 12px 0;
 }
-.dsh-tikz-field + .dsh-tikz-field {
+.field + .field {
   border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
-.dsh-tikz-field-label {
+.fieldLabel {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   color: var(--dsw-alias-label-primary);
 }
-.dsh-tikz-control {
+.control {
   box-sizing: border-box;
   width: 100%;
   max-width: 520px;
@@ -220,37 +220,37 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   line-height: 1.5;
   color: var(--dsw-alias-label-primary);
 }
-.dsh-tikz-control:focus-visible {
+.control:focus-visible {
   outline: none;
   border-color: var(--dsw-alias-state-business-primary);
 }
-.dsh-tikz-control:disabled {
+.control:disabled {
   color: var(--dsw-alias-label-tertiary);
   cursor: default;
 }
-.dsh-tikz-control[data-invalid='true'] {
+.control[data-invalid='true'] {
   border-color: var(--dsw-alias-state-error-primary);
 }
-.dsh-tikz-hint {
+.hint {
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--dsw-alias-label-tertiary);
 }
-.dsh-tikz-invalid {
+.invalid {
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--dsw-alias-state-error-primary);
 }
-.dsh-tikz-actions {
+.actionsRow {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 4px;
 }
-.dsh-tikz-button {
+.button {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -265,11 +265,11 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   line-height: 22px;
   cursor: pointer;
 }
-.dsh-tikz-button:disabled {
+.button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
-.dsh-tikz-button:focus-visible {
+.button:focus-visible {
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
 }
