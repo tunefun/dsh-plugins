@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "check": "tsc --noEmit",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit",
     "pack": "node build.mjs && pnpm pack --pack-destination dist"
   },
   "dependencies": {
