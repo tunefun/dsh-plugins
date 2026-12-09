@@ -11,6 +11,8 @@ export type TikzLocaleKey =
   | 'copy'
   | 'copied'
   | 'copyFailed'
+  | 'prevPage'
+  | 'nextPage'
   | 'rendering'
   | 'diagram'
   | 'zoomIn'

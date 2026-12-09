@@ -277,11 +277,11 @@ async function render(encoded, settings) {
     .update(`${settings.engine}\u0000${localToolchain(settings) === undefined ? 'wasm' : 'local'}\u0000${settings.tikzLibraries}\u0000${settings.addToPreamble}\u0000${settings.cjkPreamble}\u0000${source}`)
     .digest('hex')
   const cached = cache.get(key)
-  if (cached !== undefined) return svg(cached)
+  if (cached !== undefined) return pagesResponse(cached)
   const running = inflight.get(key)
   if (running !== undefined) {
     try {
-      return svg(await running)
+      return pagesResponse(JSON.stringify({ pages: await running }))
     } catch (error) {
       return json(422, { error: messageOf(error) })
     }
@@ -751,6 +751,17 @@ function localDiagnosis(log, output, fallback = 'the local XeLaTeX engine could 
 }
 
 /**
+ * Read the page count out of a XeLaTeX log.
+ * @param log - the compile log text.
+ * @returns the number of pages, at least one.
+ */
+function pageCount(log: string): number {
+  const match = log.match(/Output written on [^(]*\((\d+) pages?\)/)
+  const pages = match === null ? 1 : Number(match[1])
+  return Number.isFinite(pages) && pages > 0 ? Math.min(pages, 20) : 1
+}
+
+/**
  * Build the document a `latex` fence typesets: the fence's own document when it declares a
  * class, otherwise an article that carries the fence body, amsmath, and the CJK setup.
  * @param source - the fence source.
@@ -812,17 +823,58 @@ async function renderPage(encoded: string, settings: Settings): Promise<Response
     }
   }
   const job = (async () => {
-    const built = themeNeutral(await compileLocalDocument(latexDocument(source, settings), settings, key.slice(0, 8)))
-    remember(key, built, settings.cacheEntries)
-    return built
+    const pages = (await compileLocalPages(latexDocument(source, settings), settings, key.slice(0, 8)))
+      .map(markup => themeNeutral(markup))
+    remember(key, JSON.stringify({ pages }), settings.cacheEntries)
+    return pages
   })()
   inflight.set(key, job)
   try {
-    return svg(await job)
+    return pagesResponse(JSON.stringify({ pages: await job }))
   } catch (error) {
     return json(422, { error: messageOf(error) })
   } finally {
     inflight.delete(key)
+  }
+}
+
+/**
+ * Typeset one document with the local toolchain, one SVG per page.
+ * @param document - the complete LaTeX document.
+ * @param settings - the resolved plugin configuration.
+ * @param prefix - the per-page id prefix.
+ * @returns the SVGs, in page order.
+ */
+async function compileLocalPages(document: string, settings: Settings, prefix: string): Promise<string[]> {
+  const toolchain = localToolchain(settings)
+  if (toolchain === undefined) throw new Error('no local xelatex and dvisvgm were found on PATH')
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-tikz-'))
+  try {
+    await writeFile(join(directory, 'input.tex'), document, 'utf8')
+    const compiled = await run(
+      toolchain.xelatex,
+      ['-interaction=nonstopmode', '-halt-on-error', '-no-shell-escape', 'input.tex'],
+      settings.timeoutMs,
+      directory,
+    )
+    const log = await readLog(join(directory, 'input.log'))
+    if (compiled.code !== 0) throw new Error(localDiagnosis(log, compiled.output))
+    const count = pageCount(log)
+    const pages: string[] = []
+    for (let page = 1; page <= count; page += 1) {
+      const converted = await run(
+        toolchain.dvisvgm,
+        ['--pdf', '--no-fonts', `--page=${page}`, `--output=page-${page}.svg`, 'input.pdf'],
+        settings.timeoutMs,
+        directory,
+      )
+      if (converted.code !== 0) throw new Error(localDiagnosis('', converted.output, 'dvisvgm could not convert the compiled PDF'))
+      const markup = await readFile(join(directory, `page-${page}.svg`), 'utf8')
+      pages.push(namespaceIds(markup, `${prefix}-${page}-`))
+    }
+    return pages
+  } finally {
+    await rm(directory, { recursive: true, force: true }).catch(() => {})
   }
 }
 
@@ -929,6 +981,17 @@ async function fontFile(name) {
 function decode(encoded) {
   if (!/^[A-Za-z0-9_-]+$/.test(encoded)) return undefined
   return Buffer.from(encoded, 'base64url').toString('utf8')
+}
+
+/**
+ * Build a response carrying one document's pages.
+ * @param body - the JSON body, already serialized.
+ * @returns the response.
+ */
+function pagesResponse(body: string): Response {
+  return new Response(body, {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': CACHE_CONTROL },
+  })
 }
 
 /**

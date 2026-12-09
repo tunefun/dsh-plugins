@@ -60,9 +60,10 @@ type Outcome =
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'svg'; readonly svg: string; readonly natural: number | null }
+  | { readonly kind: 'pages'; readonly pages: readonly string[] }
 
-/** Which compiler a fence layer asks for. */
-type FenceMode = 'tikz' | 'latex'
+/** Which compiler a fence layer asks for; 	ex is a name for the same LaTeX page. */
+type FenceMode = 'tikz' | 'latex' | 'tex'
 
 /** Scroll direction of one zoom step. */
 type ZoomDirection = 1 | -1
@@ -151,6 +152,8 @@ const EN = {
   copy: 'Copy source',
   copied: 'Copied',
   copyFailed: 'Copy failed',
+  prevPage: 'Previous page',
+  nextPage: 'Next page',
   rendering: 'Rendering diagram…',
   diagram: 'TikZ diagram',
   zoomIn: 'Zoom in',
@@ -191,6 +194,8 @@ const ZH = {
   copy: '复制源码',
   copied: '已复制',
   copyFailed: '复制失败',
+  prevPage: '上一页',
+  nextPage: '下一页',
   rendering: '正在渲染图表…',
   diagram: 'TikZ 示意图',
   zoomIn: '放大',
@@ -377,7 +382,7 @@ const viewerSource = {
  * @param url - the render URL.
  * @returns the settled outcome: `svg`, `error`, or `unavailable`.
  */
-function load(url: string): Promise<Outcome> {
+function load(url: string, wantsPages: boolean): Promise<Outcome> {
   const done = settled.get(url)
   if (done !== undefined) return Promise.resolve(done)
   const pending = running.get(url)
@@ -394,6 +399,14 @@ function load(url: string): Promise<Outcome> {
           // A non-JSON failure body keeps the status line.
         }
         return { kind: 'error', message }
+      }
+      if (wantsPages) {
+        const body = await response.json()
+        const pages = Array.isArray(body?.pages)
+          ? body.pages.filter((entry: unknown): entry is string => typeof entry === 'string').map(sanitize)
+          : []
+        if (pages.length === 0) return { kind: 'error', message: 'the page route returned no page' }
+        return { kind: 'pages', pages }
       }
       const svg = sanitize(await response.text())
       return { kind: 'svg', svg, natural: intrinsicWidth(svg) }
@@ -550,6 +563,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   const initial = url === null ? undefined : settled.get(url)
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
   const [copyState, setCopyState] = useState<CopyState>(null)
+  const [pageIndex, setPageIndex] = useState(0)
   const copyTimer = useRef(0)
   const canvas = useRef<HTMLDivElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(canvas)
@@ -564,7 +578,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     }
     let cancelled = false
     setState({ kind: 'pending' })
-    load(url).then((result) => {
+    load(url, mode !== 'tikz').then((result) => {
       if (!cancelled) setState(result)
     })
     return () => {
@@ -579,7 +593,12 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
-  useWheelZoom(canvas, step, state.kind === 'svg')
+  const pages = state.kind === 'pages' ? state.pages : null
+  const current = state.kind === 'svg' ? state.svg : pages === null ? null : (pages[pageIndex] ?? pages[0] ?? null)
+  const natural = current === null ? null : intrinsicWidth(current)
+  const ready = current !== null
+
+  useWheelZoom(canvas, step, ready)
 
   const onCopy = useCallback(() => {
     void copyText(code).then((ok) => {
@@ -592,7 +611,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   }, [code])
 
   const onExpand = useCallback(() => {
-    if (state.kind === 'svg') openViewer(renderId, state.svg)
+    if (current !== null) openViewer(renderId, current)
   }, [renderId, state])
 
   if (state.kind === 'error' || state.kind === 'unavailable') {
@@ -608,7 +627,6 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     return h(Fragment, null, notice, source)
   }
 
-  const ready = state.kind === 'svg'
   const body = ready
     ? h('div', {
       ref: canvas,
@@ -616,8 +634,8 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
       role: 'group',
       'aria-label': text(translate, 'diagram'),
       'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
-      style: zoomStyle(zoom, state.natural ?? null),
-      dangerouslySetInnerHTML: { __html: state.svg },
+      style: zoomStyle(zoom, natural),
+      dangerouslySetInnerHTML: { __html: current ?? '' },
     })
     : h('div', { className: `${styles.canvas} ${styles.status}` }, text(translate, 'rendering'))
   return h(
@@ -630,6 +648,27 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
       h(
         'span',
         { className: styles.actions },
+        pages !== null && pages.length > 1
+          ? h(
+            'span',
+            { className: styles.zoom },
+            h('button', {
+              type: 'button',
+              className: styles.action,
+              onClick: () => setPageIndex(index => Math.max(0, index - 1)),
+              disabled: pageIndex === 0,
+              'aria-label': text(translate, 'prevPage'),
+            }, '‹'),
+            h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${pageIndex + 1}/${pages.length}`),
+            h('button', {
+              type: 'button',
+              className: styles.action,
+              onClick: () => setPageIndex(index => Math.min(pages.length - 1, index + 1)),
+              disabled: pageIndex >= pages.length - 1,
+              'aria-label': text(translate, 'nextPage'),
+            }, '›'),
+          )
+          : null,
         ready ? zoomControls(translate, zoom, step, reset) : null,
         ready
           ? h('button', {
@@ -1044,7 +1083,7 @@ export const inject: string[] = ['slots', 'locale']
  * @param ctx - the client plugin context.
  */
 export function apply(ctx: ClientContext): void {
-    for (const [mode, label] of [['tikz', 'TikZ'], ['latex', 'LaTeX']] as const) {
+    for (const [mode, label] of [['tikz', 'TikZ'], ['latex', 'LaTeX'], ['tex', 'LaTeX']] as const) {
       ctx.slots.inject('conversation.chat.markdown.fence', () =>
         ctx.slots.register(
           {
