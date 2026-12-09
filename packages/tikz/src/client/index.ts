@@ -60,10 +60,6 @@ type Outcome =
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'svg'; readonly svg: string; readonly natural: number | null }
-  | { readonly kind: 'pages'; readonly pages: readonly string[] }
-
-/** Which compiler a fence layer asks for; 	ex is a name for the same LaTeX page. */
-type FenceMode = 'tikz' | 'latex' | 'tex'
 
 /** Scroll direction of one zoom step. */
 type ZoomDirection = 1 | -1
@@ -74,10 +70,6 @@ interface DiagramProps {
   readonly source: ReactNode
   readonly translate?: Translate
   readonly streaming: boolean
-  /** Which route compiles the fence: a TikZ drawing or a whole LaTeX document. */
-  readonly mode: FenceMode
-  /** Banner label of this layer. */
-  readonly label: string
 }
 
 /** Props of one configuration row. */
@@ -152,10 +144,6 @@ const EN = {
   copy: 'Copy source',
   copied: 'Copied',
   copyFailed: 'Copy failed',
-  prevPage: 'Previous page',
-  nextPage: 'Next page',
-  render: 'Render',
-  source: 'Source',
   rendering: 'Rendering diagram…',
   diagram: 'TikZ diagram',
   zoomIn: 'Zoom in',
@@ -196,10 +184,6 @@ const ZH = {
   copy: '复制源码',
   copied: '已复制',
   copyFailed: '复制失败',
-  prevPage: '上一页',
-  nextPage: '下一页',
-  render: '渲染',
-  source: '源码',
   rendering: '正在渲染图表…',
   diagram: 'TikZ 示意图',
   zoomIn: '放大',
@@ -386,7 +370,7 @@ const viewerSource = {
  * @param url - the render URL.
  * @returns the settled outcome: `svg`, `error`, or `unavailable`.
  */
-function load(url: string, wantsPages: boolean): Promise<Outcome> {
+function load(url: string): Promise<Outcome> {
   const done = settled.get(url)
   if (done !== undefined) return Promise.resolve(done)
   const pending = running.get(url)
@@ -403,14 +387,6 @@ function load(url: string, wantsPages: boolean): Promise<Outcome> {
           // A non-JSON failure body keeps the status line.
         }
         return { kind: 'error', message }
-      }
-      if (wantsPages) {
-        const body = await response.json()
-        const pages = Array.isArray(body?.pages)
-          ? body.pages.filter((entry: unknown): entry is string => typeof entry === 'string').map(sanitize)
-          : []
-        if (pages.length === 0) return { kind: 'error', message: 'the page route returned no page' }
-        return { kind: 'pages', pages }
       }
       const svg = sanitize(await response.text())
       return { kind: 'svg', svg, natural: intrinsicWidth(svg) }
@@ -562,22 +538,18 @@ function zoomControls(translate: Translate | undefined, zoom: number, step: (dir
  * the streaming flag.
  * @returns the card, or the source with an error card.
  */
-function Diagram({ code, source, translate, streaming, mode, label }: DiagramProps): ReactElement {
-  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`${mode === 'tikz' ? 'render' : 'page'}/${encode(code)}`)), [code, mode])
+function Diagram({ code, source, translate, streaming }: DiagramProps): ReactElement {
+  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`render/${encode(code)}`)), [code])
   const initial = url === null ? undefined : settled.get(url)
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
   const [copyState, setCopyState] = useState<CopyState>(null)
-  const [pageIndex, setPageIndex] = useState(0)
-  // A document fence starts as its source: compiling every page up front would cost
-  // seconds for a document nobody asked to see. TikZ drawings render straight away.
-  const [showSource, setShowSource] = useState(mode !== 'tikz')
   const copyTimer = useRef(0)
   const canvas = useRef<HTMLDivElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(canvas)
   const renderId = useMemo(() => `dsh-tikz-${++renderSequence}`, [])
 
   useEffect(() => {
-    if (url === null || streaming || showSource) return undefined
+    if (url === null || streaming) return undefined
     const done = settled.get(url)
     if (done !== undefined) {
       setState(done)
@@ -585,13 +557,13 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     }
     let cancelled = false
     setState({ kind: 'pending' })
-    load(url, mode !== 'tikz').then((result) => {
+    load(url).then((result) => {
       if (!cancelled) setState(result)
     })
     return () => {
       cancelled = true
     }
-  }, [url, streaming, showSource])
+  }, [url, streaming])
 
   // An expanded card cannot outlive its own fence: closing it with the row.
   useEffect(() => () => {
@@ -600,12 +572,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
-  const pages = state.kind === 'pages' ? state.pages : null
-  const current = state.kind === 'svg' ? state.svg : pages === null ? null : (pages[pageIndex] ?? pages[0] ?? null)
-  const natural = current === null ? null : intrinsicWidth(current)
-  const ready = current !== null
-
-  useWheelZoom(canvas, step, ready)
+  useWheelZoom(canvas, step, state.kind === 'svg')
 
   const onCopy = useCallback(() => {
     void copyText(code).then((ok) => {
@@ -618,40 +585,8 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   }, [code])
 
   const onExpand = useCallback(() => {
-    if (current !== null) openViewer(renderId, current)
+    if (state.kind === 'svg') openViewer(renderId, state.svg)
   }, [renderId, state])
-
-  const toggle = h('button', {
-    type: 'button',
-    className: styles.action,
-    'aria-pressed': showSource ? 'false' : 'true',
-    onClick: () => setShowSource(value => !value),
-  }, showSource ? text(translate, 'render') : text(translate, 'source'))
-
-  // The source view draws its own header so Render sits on the copy button's row; the
-  // fence's code block belongs to the shell, and nothing may be injected into its chrome.
-  if (showSource) {
-    return h(
-      'div',
-      { className: styles.sourceCard },
-      h(
-        'div',
-        { className: styles.sourceHeader },
-        h('span', { className: styles.sourceLabel }, label),
-        h(
-          'span',
-          { className: styles.actions },
-          toggle,
-          h(
-            'button',
-            { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
-            text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
-          ),
-        ),
-      ),
-      h('pre', { className: styles.sourceCode }, code),
-    )
-  }
 
   if (state.kind === 'error' || state.kind === 'unavailable') {
     const failed = state.kind === 'error'
@@ -666,6 +601,7 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     return h(Fragment, null, notice, source)
   }
 
+  const ready = state.kind === 'svg'
   const body = ready
     ? h('div', {
       ref: canvas,
@@ -673,8 +609,8 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
       role: 'group',
       'aria-label': text(translate, 'diagram'),
       'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
-      style: zoomStyle(zoom, natural),
-      dangerouslySetInnerHTML: { __html: current ?? '' },
+      style: zoomStyle(zoom, state.natural ?? null),
+      dangerouslySetInnerHTML: { __html: state.svg },
     })
     : h('div', { className: `${styles.canvas} ${styles.status}` }, text(translate, 'rendering'))
   return h(
@@ -683,32 +619,10 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     h(
       'div',
       { className: styles.banner },
-      h('span', { className: styles.label }, label),
+      h('span', { className: styles.label }, LABEL),
       h(
         'span',
         { className: styles.actions },
-        pages !== null && pages.length > 1
-          ? h(
-            'span',
-            { className: styles.zoom },
-            h('button', {
-              type: 'button',
-              className: styles.action,
-              onClick: () => setPageIndex(index => Math.max(0, index - 1)),
-              disabled: pageIndex === 0,
-              'aria-label': text(translate, 'prevPage'),
-            }, '‹'),
-            h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${pageIndex + 1}/${pages.length}`),
-            h('button', {
-              type: 'button',
-              className: styles.action,
-              onClick: () => setPageIndex(index => Math.min(pages.length - 1, index + 1)),
-              disabled: pageIndex >= pages.length - 1,
-              'aria-label': text(translate, 'nextPage'),
-            }, '›'),
-          )
-          : null,
-        toggle,
         ready ? zoomControls(translate, zoom, step, reset) : null,
         ready
           ? h('button', {
@@ -736,13 +650,11 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
  * @param props - the fence, the wrapped content, and the locale seat.
  * @returns the rendered diagram or the untouched code block.
  */
-function makeFence(mode: FenceMode, label: string): (props: FenceProps) => ReactNode {
-  return function Fence(props: FenceProps): ReactNode {
-    const { code, streaming, children, t } = props
-    const body = typeof code === 'string' ? code : ''
-    if (streaming || body.trim() === '') return children ?? null
-    return h(Diagram, { code: body, source: children ?? null, translate: t, streaming: Boolean(streaming), mode, label })
-  }
+function TikzFence(props: FenceProps): ReactNode {
+  const { code, streaming, children, t } = props
+  const body = typeof code === 'string' ? code : ''
+  if (streaming || body.trim() === '') return children ?? null
+  return h(Diagram, { code: body, source: children ?? null, translate: t, streaming: Boolean(streaming) })
 }
 
 /**
@@ -1123,19 +1035,17 @@ export const inject: string[] = ['slots', 'locale']
  * @param ctx - the client plugin context.
  */
 export function apply(ctx: ClientContext): void {
-    for (const [mode, label] of [['tikz', 'TikZ'], ['latex', 'LaTeX'], ['tex', 'LaTeX']] as const) {
-      ctx.slots.inject('conversation.chat.markdown.fence', () =>
-        ctx.slots.register(
-          {
-            name: 'conversation.chat.markdown.fence',
-            key: mode,
-            id: `@local/tikz-diagrams/fence/${mode}`,
-            locale: NS,
-          },
-          makeFence(mode, label),
-        ),
-      )
-    }
+    ctx.slots.inject('conversation.chat.markdown.fence', () =>
+      ctx.slots.register(
+        {
+          name: 'conversation.chat.markdown.fence',
+          key: 'tikz',
+          id: '@local/tikz-diagrams/fence/tikz',
+          locale: NS,
+        },
+        TikzFence,
+      ),
+    )
     ctx.slots.inject('shell.overlay', () =>
       ctx.slots.register(
         {

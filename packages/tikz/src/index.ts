@@ -144,9 +144,6 @@ const PROMPT_TEXT = [
   'has a local TeX distribution. The pgfplots, pgfcalendar, and circuitikz packages are',
   'unavailable on the embedded engine, while amsmath and amssymb are preloaded. Use one',
   'diagram per fence, and keep tables and ordinary code in their own fences.',
-  'A ```latex fence typesets a whole page instead: use one for a short document, a proof,',
-  'or a table that TikZ would only make harder, but remember that it needs the same local',
-  'TeX distribution as CJK labels.',
 ].join(' ')
 
 /**
@@ -239,7 +236,6 @@ async function serve(request, settings) {
   const path = pathname === ROUTE ? '' : pathname.slice(ROUTE_PREFIX.length)
   if (path === 'status') return await status(settings)
   if (path.startsWith('render/')) return await render(path.slice('render/'.length), settings)
-  if (path.startsWith('page/')) return await renderPage(path.slice('page/'.length), settings)
   if (path === 'fonts.css') return await fontStylesheet()
   if (path.startsWith('fonts/')) return await fontFile(path.slice('fonts/'.length))
   return json(404, { error: 'unknown route' })
@@ -277,11 +273,11 @@ async function render(encoded, settings) {
     .update(`${settings.engine}\u0000${localToolchain(settings) === undefined ? 'wasm' : 'local'}\u0000${settings.tikzLibraries}\u0000${settings.addToPreamble}\u0000${settings.cjkPreamble}\u0000${source}`)
     .digest('hex')
   const cached = cache.get(key)
-  if (cached !== undefined) return pagesResponse(cached)
+  if (cached !== undefined) return svg(cached)
   const running = inflight.get(key)
   if (running !== undefined) {
     try {
-      return pagesResponse(JSON.stringify({ pages: await running }))
+      return svg(await running)
     } catch (error) {
       return json(422, { error: messageOf(error) })
     }
@@ -665,24 +661,16 @@ function namespaceIds(svg, prefix) {
 }
 
 /**
- * Compile one TikZ fence with the local XeLaTeX toolchain.
+ * Compile one document with the local XeLaTeX toolchain.
+ *
+ * The document is written to a private temporary directory, compiled with shell escape
+ * disabled, converted to SVG with text as paths, and the directory is always removed.
  * @param source - the fence source.
  * @param settings - the resolved plugin configuration.
  * @param prefix - the per-diagram id prefix.
  * @returns the SVG markup.
  */
-async function compileLocal(source: string, settings: Settings, prefix: string): Promise<string> {
-  return await compileLocalDocument(localDocument(source, settings), settings, prefix)
-}
-
-/**
- * Compile one prebuilt document with the local toolchain and convert page 1 to SVG.
- * @param document - the complete LaTeX document.
- * @param settings - the resolved plugin configuration.
- * @param prefix - the per-diagram id prefix.
- * @returns the SVG markup.
- */
-async function compileLocalDocument(document: string, settings: Settings, prefix: string): Promise<string> {
+async function compileLocal(source, settings, prefix) {
   const toolchain = localToolchain(settings)
   if (toolchain === undefined) {
     throw new Error('no local xelatex and dvisvgm were found on PATH (set texBinDir or install a TeX distribution)')
@@ -692,7 +680,7 @@ async function compileLocalDocument(document: string, settings: Settings, prefix
   const pdf = join(directory, 'input.pdf')
   const svg = join(directory, 'input.svg')
   try {
-    await writeFile(tex, document, 'utf8')
+    await writeFile(tex, localDocument(source, settings), 'utf8')
     // Both tools run with the temporary directory as their working directory and relative
     // file names: a Windows short name such as `C:\Users\LISHEN~1\Temp` breaks TeX, which
     // treats `~` in a command-line file name as its active character.
@@ -707,7 +695,7 @@ async function compileLocalDocument(document: string, settings: Settings, prefix
     }
     const converted = await run(
       toolchain.dvisvgm,
-      ['--pdf', '--no-fonts', '--page=1', '--output=input.svg', 'input.pdf'],
+      ['--pdf', '--no-fonts', '--output=input.svg', 'input.pdf'],
       settings.timeoutMs,
       directory,
     )
@@ -748,134 +736,6 @@ function localDiagnosis(log, output, fallback = 'the local XeLaTeX engine could 
     if (missing !== null) return `File \`${missing[1]}' not found`
   }
   return fallback
-}
-
-/**
- * Read the page count out of a XeLaTeX log.
- * @param log - the compile log text.
- * @returns the number of pages, at least one.
- */
-function pageCount(log: string): number {
-  const match = log.match(/Output written on [^(]*\((\d+) pages?\)/)
-  const pages = match === null ? 1 : Number(match[1])
-  return Number.isFinite(pages) && pages > 0 ? Math.min(pages, 20) : 1
-}
-
-/**
- * Build the document a `latex` fence typesets: the fence's own document when it declares a
- * class, otherwise an article that carries the fence body, amsmath, and the CJK setup.
- * @param source - the fence source.
- * @param settings - the resolved plugin configuration.
- * @returns the complete LaTeX document.
- */
-function latexDocument(source: string, settings: Settings): string {
-  const needsCjk = foreignCharacters(source).length > 0
-  const cjk = needsCjk && !/\\(usepackage(\[[^\]]*\])?\{(?:ctex|xeCJK)\}|setCJKmainfont)/.test(source)
-    ? settings.cjkPreamble.trim()
-    : ''
-  if (/\\documentclass/.test(source)) {
-    return cjk === '' ? source : source.replace(/(\\documentclass(\[[^\]]*\])?\{[^}]*\})/, `$1\n${cjk}`)
-  }
-  const { preamble, body } = splitDocument(source)
-  return [
-    '\\documentclass[11pt]{article}',
-    cjk,
-    '\\usepackage{amsmath}',
-    '\\usepackage{amssymb}',
-    preamble,
-    '\\begin{document}',
-    body,
-    '\\end{document}',
-    '',
-  ].filter(line => line !== '').join('\n')
-}
-
-/**
- * Typeset one `latex` fence as a page and answer with its SVG.
- * @param encoded - the base64url-encoded fence source.
- * @param settings - the resolved plugin configuration.
- * @returns the SVG, or a JSON error with the TeX diagnosis.
- */
-async function renderPage(encoded: string, settings: Settings): Promise<Response> {
-  const source = decode(encoded)
-  if (source === undefined) return json(400, { error: 'the document source is not valid base64url text' })
-  if (source.trim().length === 0) return json(400, { error: 'the document source is empty' })
-  const size = Buffer.byteLength(source, 'utf8')
-  if (size > settings.maxSourceBytes) {
-    return json(413, { error: `the document source is ${size} bytes, above the ${settings.maxSourceBytes}-byte limit` })
-  }
-  if (localToolchain(settings) === undefined) {
-    return json(503, {
-      error: 'typesetting a LaTeX page needs a local TeX distribution (xelatex and dvisvgm); install one or set texBinDir',
-    })
-  }
-  const key = createHash('sha1')
-    .update(`page\u0000${settings.maxSourceBytes}\u0000${settings.cjkPreamble}\u0000${settings.addToPreamble}\u0000${source}`)
-    .digest('hex')
-  const cached = cache.get(key)
-  if (cached !== undefined) return svg(cached)
-  const running = inflight.get(key)
-  if (running !== undefined) {
-    try {
-      return svg(await running)
-    } catch (error) {
-      return json(422, { error: messageOf(error) })
-    }
-  }
-  const job = (async () => {
-    const pages = (await compileLocalPages(latexDocument(source, settings), settings, key.slice(0, 8)))
-      .map(markup => themeNeutral(markup))
-    remember(key, JSON.stringify({ pages }), settings.cacheEntries)
-    return pages
-  })()
-  inflight.set(key, job)
-  try {
-    return pagesResponse(JSON.stringify({ pages: await job }))
-  } catch (error) {
-    return json(422, { error: messageOf(error) })
-  } finally {
-    inflight.delete(key)
-  }
-}
-
-/**
- * Typeset one document with the local toolchain, one SVG per page.
- * @param document - the complete LaTeX document.
- * @param settings - the resolved plugin configuration.
- * @param prefix - the per-page id prefix.
- * @returns the SVGs, in page order.
- */
-async function compileLocalPages(document: string, settings: Settings, prefix: string): Promise<string[]> {
-  const toolchain = localToolchain(settings)
-  if (toolchain === undefined) throw new Error('no local xelatex and dvisvgm were found on PATH')
-  const directory = await mkdtemp(join(tmpdir(), 'dsh-tikz-'))
-  try {
-    await writeFile(join(directory, 'input.tex'), document, 'utf8')
-    const compiled = await run(
-      toolchain.xelatex,
-      ['-interaction=nonstopmode', '-halt-on-error', '-no-shell-escape', 'input.tex'],
-      settings.timeoutMs,
-      directory,
-    )
-    const log = await readLog(join(directory, 'input.log'))
-    if (compiled.code !== 0) throw new Error(localDiagnosis(log, compiled.output))
-    const count = pageCount(log)
-    const pages: string[] = []
-    for (let page = 1; page <= count; page += 1) {
-      const converted = await run(
-        toolchain.dvisvgm,
-        ['--pdf', '--no-fonts', `--page=${page}`, `--output=page-${page}.svg`, 'input.pdf'],
-        settings.timeoutMs,
-        directory,
-      )
-      if (converted.code !== 0) throw new Error(localDiagnosis('', converted.output, 'dvisvgm could not convert the compiled PDF'))
-      const markup = await readFile(join(directory, `page-${page}.svg`), 'utf8')
-      pages.push(namespaceIds(markup, `${prefix}-${page}-`))
-    }
-    return pages
-  } finally {
-    await rm(directory, { recursive: true, force: true }).catch(() => {})
-  }
 }
 
 /**
@@ -981,17 +841,6 @@ async function fontFile(name) {
 function decode(encoded) {
   if (!/^[A-Za-z0-9_-]+$/.test(encoded)) return undefined
   return Buffer.from(encoded, 'base64url').toString('utf8')
-}
-
-/**
- * Build a response carrying one document's pages.
- * @param body - the JSON body, already serialized.
- * @returns the response.
- */
-function pagesResponse(body: string): Response {
-  return new Response(body, {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': CACHE_CONTROL },
-  })
 }
 
 /**
