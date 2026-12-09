@@ -141,12 +141,8 @@ const PROBE_TTL_MS = 30_000
 const PROMPT_TEXT = [
   'A ```tikz code fence is rendered as an SVG drawing in Chat, so use one when a diagram',
   'explains better than prose. Write the drawing inside the fence (a `tikzpicture`',
-  'environment is enough, no LaTeX preamble); the harness compiles it locally. Labels default',
-  'to ASCII: another script renders only when the machine also has a TeX distribution, which',
-  'the harness then uses automatically. pgfplots, pgfcalendar, and circuitikz are absent from',
-  'the embedded engine, but such a diagram is retried with that local distribution when one',
-  'exists; amsmath and amssymb are preloaded. Keep one diagram per fence, and keep tables and',
-  'ordinary code in their own fences.',
+  'environment is enough, no LaTeX preamble); the harness compiles it locally. Keep labels',
+  'ASCII unless the user asks for another script, which needs a local TeX installation.',
 ].join(' ')
 
 /**
