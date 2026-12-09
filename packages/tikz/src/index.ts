@@ -134,16 +134,19 @@ const PROBE_TTL_MS = 30_000
 /**
  * Model-facing note that makes the fence usable: nothing else tells the agent that a
  * `tikz` fence is drawn as a diagram, so a diagram request would produce plain code.
+ *
+ * It stays true on a machine without any TeX distribution — the local toolchain is optional —
+ * which is why both the non-ASCII and the missing-package sentences are conditional.
  */
 const PROMPT_TEXT = [
   'A ```tikz code fence is rendered as an SVG drawing in Chat, so use one when a diagram',
-  'explains better than prose. Write TikZ code inside the fence (a `tikzpicture`',
-  'environment is enough, no LaTeX preamble needed); the harness compiles it locally with an',
-  'embedded TeX engine. Keep fence text ASCII unless the user asks for another script: the',
-  'embedded engine has no CJK fonts, so non-ASCII labels render only when the machine also',
-  'has a local TeX distribution. The pgfplots, pgfcalendar, and circuitikz packages are',
-  'unavailable on the embedded engine, while amsmath and amssymb are preloaded. Use one',
-  'diagram per fence, and keep tables and ordinary code in their own fences.',
+  'explains better than prose. Write the drawing inside the fence (a `tikzpicture`',
+  'environment is enough, no LaTeX preamble); the harness compiles it locally. Labels default',
+  'to ASCII: another script renders only when the machine also has a TeX distribution, which',
+  'the harness then uses automatically. pgfplots, pgfcalendar, and circuitikz are absent from',
+  'the embedded engine, but such a diagram is retried with that local distribution when one',
+  'exists; amsmath and amssymb are preloaded. Keep one diagram per fence, and keep tables and',
+  'ordinary code in their own fences.',
 ].join(' ')
 
 /**
@@ -991,7 +994,7 @@ export function apply(ctx: HostContext, config: Settings): void {
   ctx.effect(() => () => dropWorker(), 'tikz-diagrams: compile worker')
   ctx.inject(['systemPrompt'], promptCtx => {
     promptCtx.effect(
-      () => promptCtx.systemPrompt.section({ name: 'plugin:tikz-diagrams', order: 700, text: PROMPT_TEXT }),
+      () => promptCtx.systemPrompt.section({ name: 'plugin:tikz-diagrams', order: 9500, text: PROMPT_TEXT }),
       'tikz-diagrams: prompt section',
     )
   })
