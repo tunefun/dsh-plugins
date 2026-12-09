@@ -22,7 +22,7 @@
   `setTimeout` 续跑 TeX，而一次失败后它会丢弃 WASM 内存，迟到的续跑仍会写那块已释放的内存；
   在定时器里抛出的是 uncaught exception，会直接结束 Host 进程。worker 把它关在独立线程里，
   并且**每次失败都丢弃该 worker**，坏掉的引擎实例不会继续服务下一张图。
-- `src/client/index.ts` — Client 半边，配套 `src/client/styles.ts` 与 `src/client/env.d.ts`
+- `src/client/index.ts` — Client 半边，配套 `src/client/styles.css`（构建期内联）与 `src/client/env.d.ts`
   （locale 键在编译期就是契约）。注册 `conversation.chat.markdown.fence` 里 key 为 `tikz` 的层，
   与内置的 `math`、`diff`、`patch` 层用的是同一个扩展点。围栏还在流式输出时显示代码块；
   消息落定后向 Host 路由取图，清洗 SVG 后内联。路由不可达时保留代码块并说明原因；

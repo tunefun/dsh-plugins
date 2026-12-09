@@ -1,11 +1,3 @@
-/**
- * Stylesheet of the fence card and its full-screen viewer, injected once by `apply`.
- *
- * Every color, radius, and font comes from `--dsw-*` tokens so both surfaces follow the
- * active light or dark palette. The card copies the shipped Markdown code block, and the
- * configuration rows copy the shipped settings form.
- */
-export const STYLES = `
 .dsh-tikz {
   position: relative;
   background: var(--dsw-alias-markdown-code-block);
@@ -281,4 +273,3 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
 }
-`

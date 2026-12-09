@@ -72,6 +72,7 @@ const [host, worker, client] = await Promise.all([
     platform: 'browser',
     target: ['chrome120', 'edge120', 'firefox120', 'safari17'],
     minify: true,
+    loader: { '.css': 'text' },
     external: CLIENT_EXTERNAL,
     define: { 'process.env.NODE_ENV': '"production"' },
   }),

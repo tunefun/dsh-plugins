@@ -20,7 +20,7 @@ import {
   useState,
 } from 'react'
 import type { ChangeEvent as ReactChangeEvent, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode, RefObject } from 'react'
-import { STYLES } from './styles.ts'
+import STYLES from './styles.css'
 import type { TikzLocaleKey } from './env.d.ts'
 
 /** Translate seat of this plugin's namespace, as the slot framework binds it. */

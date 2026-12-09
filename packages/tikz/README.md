@@ -26,7 +26,7 @@ built Host module, because a directory install resolves to `<package>/index.js`.
   timer that throws is an uncaught exception, which would end the Host process. The worker
   confines it, and each failure discards the worker, so a damaged engine instance never
   serves another diagram.
-- `src/client/index.ts` — Client half, with `src/client/styles.ts` and `src/client/env.d.ts`
+- `src/client/index.ts` — Client half, with `src/client/styles.css` (inlined by the build) and `src/client/env.d.ts`
   (the locale keys are a compile-time contract). Registers the
   `conversation.chat.markdown.fence` layer keyed `tikz`, which is the same extension point
   the shipped `math`, `diff`, and `patch` layers use. While a fence streams it shows the
