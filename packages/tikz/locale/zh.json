@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "TikZ 示意图",
+    "description": "把 Chat 里标记为 tikz 的代码块渲染成 SVG 示意图。写一个 tikz 代码块，或直接让 agent 画一张 TikZ 图，消息结束流式输出后代码块就会替换成图形。图形默认在本机用内置的 WebAssembly TeX 引擎编译：无需安装 LaTeX，也不发起网络请求，一次会话中的第一张图约需几秒。内置引擎只带 Computer Modern 字体，因此中文等非 ASCII 文字无法排版；若本机装有 TeX 发行版（xelatex + dvisvgm），插件会自动改用本地引擎编译含非 ASCII 文字的图，中文与 pgfplots 都能用，SVG 中的文字会转为轮廓，不依赖字体。math 代码块与 $...$ 行内公式不受影响，其他语言的代码块仍按代码显示。代码块里写完整的 LaTeX 文档也可以，其中自带的 \\documentclass 会被去掉。内置引擎预置了 amsmath 与 amssymb；pgfplots、pgfcalendar、circuitikz 在它上面不可用。绘制失败时保留原代码块，并在下方给出 TeX 报错。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

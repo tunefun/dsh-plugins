@@ -1,0 +1,3 @@
+- insert:
+    - id: tikz-diagrams
+      name: '@local/tikz-diagrams'

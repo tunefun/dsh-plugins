@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Packed releases: `pnpm pack --pack-destination dist` regenerates them, and the
+# profile installs from dist/local-tikz-diagrams-<version>.tgz, not from the repo.
+dist/
+
+# Editor and OS noise
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log
