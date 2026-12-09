@@ -19,6 +19,7 @@ export type MermaidLocaleKey =
   | 'fit'
   | 'expand'
   | 'close'
+  | 'crashed'
   | 'failed'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {

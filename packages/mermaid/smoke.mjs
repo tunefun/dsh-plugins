@@ -1,0 +1,84 @@
+/**
+ * Smoke-render the built layer outside the app.
+ *
+ * The client bundle is loaded with the shell's loader facade stubbed, its factory
+ * is executed, and the fence layer component is rendered with `react-dom/server`.
+ * Effects do not run here, so the card stops at its loading state; the point is
+ * that the component tree renders at all and produces the compiled class names.
+ *
+ * Usage: node smoke.mjs [path/to/client.js]
+ */
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = dirname(fileURLToPath(import.meta.url))
+const target = process.argv[2] ?? join(root, 'lib/client.js')
+
+/** Capture the registration instead of loading a real module system. */
+let registration
+globalThis.window = { __ModuleLoader__: { load(record) { registration = record } } }
+/** The two DOM operations the factory performs for its stylesheet. */
+const styleTags = []
+globalThis.document = {
+  querySelector: () => null,
+  createElement: (tag) => {
+    const element = { tag, attrs: {}, textContent: '', setAttribute(key, value) { this.attrs[key] = value } }
+    styleTags.push(element)
+    return element
+  },
+  head: { appendChild() {} },
+}
+
+const pluginRequire = createRequire(join(root, 'package.json'))
+const moduleSource = readFileSync(target, 'utf8')
+new Function('window', 'document', moduleSource)(globalThis.window, globalThis.document)
+if (registration === undefined) throw new Error('smoke: the bundle registered no factory')
+
+const exports = registration.factory((specifier) => {
+  if (specifier === 'react') return pluginRequire('react')
+  throw new Error(`smoke: unexpected module request ${specifier}`)
+})
+console.log(`factory ok: exports ${Object.keys(exports).join(', ')}`)
+console.log(`style tags installed: ${styleTags.length} ${styleTags.map(tag => JSON.stringify(tag.attrs)).join(' ')}`)
+
+const React = pluginRequire('react')
+const { renderToStaticMarkup } = pluginRequire('react-dom/server')
+
+/** Apply against a recording context, keeping the registered components. */
+const registered = []
+const ctx = {
+  effect(callback) { const dispose = callback(); if (typeof dispose === 'function') dispose() },
+  on() { return () => true },
+  theme: { getTheme: () => ({ revision: 1 }) },
+  locale: { register: () => () => {} },
+  slots: {
+    inject(key, callback) { return callback() },
+    register(options, component) {
+      registered.push({ name: options.name, id: options.id, key: options.key, component })
+      return () => {}
+    },
+  },
+}
+exports.apply(ctx)
+console.log(`registered: ${registered.map(entry => `${entry.name}#${entry.id}${entry.key === undefined ? '' : `[${entry.key}]`}`).join(', ')}`)
+
+const layer = registered.find(entry => entry.key === 'mermaid')
+if (layer === undefined) throw new Error('smoke: no mermaid fence layer registered')
+
+const html = renderToStaticMarkup(React.createElement(layer.component, {
+  lang: 'mermaid',
+  code: 'flowchart LR\n  A --> B',
+  streaming: false,
+  meta: undefined,
+  children: React.createElement('pre', null, 'code block'),
+  t: (key) => key,
+  useTheme: () => 0,
+}))
+console.log(`rendered ${html.length} bytes of markup`)
+const hashed = [...html.matchAll(/class="([^"]+)"/g)].map(match => match[1])
+console.log(`class names: ${hashed.join(' | ')}`)
+if (!hashed.some(name => /^[A-Za-z0-9]{6}_card$/.test(name))) {
+  throw new Error('smoke: the card did not render with its compiled class name')
+}

@@ -12,6 +12,7 @@
  * frame-wide layer the host uses for its own dialogs.
  */
 import {
+  Component,
   Fragment,
   createElement as h,
   useCallback,
@@ -98,6 +99,21 @@ type ViewerProps = PropsRuntime<typeof OVERLAY>
 
 /** Monotonic source of unique Mermaid render ids within this page. */
 let renderSequence = 0
+
+/**
+ * Temporary install diagnostic: which stage of the bundle the page reached.
+ * Read it from the console with `__dshMermaid()`; remove once the layer is
+ * confirmed again.
+ */
+const diagnostics = {
+  materialized: true,
+  applied: false,
+  registered: 0,
+  renders: 0,
+  crashed: 0,
+  lastError: '',
+}
+globalThis.__dshMermaid = () => ({ ...diagnostics })
 
 /** The lazy renderer chunk's exports, as the chunk module declares them. */
 interface RendererChunk {
@@ -365,10 +381,76 @@ function useCenteredZoom<E extends HTMLElement>(ref: RefObject<E | null>): {
 
 /**
  * The fence layer: diagrams once a fence settles, the code block before that.
+ *
+ * A thin safety boundary sits outside the hooks so a crash in the layer — a host
+ * contract change, an unavailable service — shows its reason in the fence
+ * instead of degrading to a silent plain code block.
  * @param props - the fence, the wrapped content, the locale seat, and the theme hook.
  * @returns the rendered diagram or the untouched code block.
  */
 function MermaidFenceLayer(props: FenceLayerProps): ReactNode {
+  return h(
+    FenceSafety,
+    { source: props.children ?? null, translate: props.t },
+    h(MermaidFenceBody, props),
+  )
+}
+
+/** Props of the safety boundary. */
+interface FenceSafetyProps {
+  /** The code block the fence owns, shown under a crash report. */
+  readonly source: ReactNode
+  /** Translate seat of this plugin's namespace. */
+  readonly translate: Translate
+  /** The layer body, supplied as the element's child. */
+  readonly children?: ReactNode
+}
+
+/** State of the safety boundary. */
+interface FenceSafetyState {
+  /** The crash text, or null while the layer renders normally. */
+  readonly error: string | null
+}
+
+/**
+ * Render the layer, and report a crash in place instead of vanishing into the
+ * slot's own fallback: the reader still gets the source, plus what went wrong.
+ */
+class FenceSafety extends Component<FenceSafetyProps, FenceSafetyState> {
+  override state: FenceSafetyState = { error: null }
+
+  /**
+   * Turn a descendant crash into boundary state.
+   * @param error - whatever the layer threw.
+   * @returns the next state.
+   */
+  static getDerivedStateFromError(error: unknown): FenceSafetyState {
+    diagnostics.crashed += 1
+    diagnostics.lastError = describe(error)
+    return { error: describe(error) }
+  }
+
+  override render(): ReactNode {
+    const { error } = this.state
+    if (error === null) return this.props.children
+    const note = h(
+      'div',
+      { className: styles.error, role: 'note' },
+      h('p', { className: styles.errorTitle }, this.props.translate('crashed')),
+      h('pre', { className: styles.errorDetail }, error),
+    )
+    if (this.props.source === null) return note
+    return h(Fragment, null, note, this.props.source)
+  }
+}
+
+/**
+ * The layer body: hooks and the settled-or-streaming decision.
+ * @param props - the fence, the wrapped content, the locale seat, and the theme hook.
+ * @returns the diagram card or the code block.
+ */
+function MermaidFenceBody(props: FenceLayerProps): ReactNode {
+  diagnostics.renders += 1
   const { code, streaming, children, t, useTheme } = props
   const subscribeToTheme = useTheme ?? noThemeHook
   const revision = subscribeToTheme((snapshot: ThemeSnapshot) => snapshot.revision)
@@ -740,19 +822,33 @@ export const inject: string[] = ['slots', 'locale', 'theme']
  * @param ctx - the client plugin context.
  */
 export function apply(ctx: Context): void {
-  const themeSource = createThemeSource(ctx)
-  ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
-  ctx.slots.inject(SLOT, () => ctx.slots.register({
-    name: SLOT,
-    id: `${NAME}/fence-layer`,
-    key: KEY,
-    locale: NS,
-    inject: () => ({ hooks: { theme: themeSource } }),
-  }, MermaidFenceLayer))
-  ctx.slots.inject(OVERLAY, () => ctx.slots.register({
-    name: OVERLAY,
-    id: `${NAME}/viewer`,
-    locale: NS,
-    inject: () => ({ hooks: { viewer: viewerSource } }),
-  }, MermaidViewer))
+  try {
+    const themeSource = createThemeSource(ctx)
+    ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
+    ctx.slots.inject(SLOT, () => {
+      const dispose = ctx.slots.register({
+        name: SLOT,
+        id: `${NAME}/fence-layer`,
+        key: KEY,
+        locale: NS,
+        inject: () => ({ hooks: { theme: themeSource } }),
+      }, MermaidFenceLayer)
+      diagnostics.registered += 1
+      return dispose
+    })
+    ctx.slots.inject(OVERLAY, () => {
+      const dispose = ctx.slots.register({
+        name: OVERLAY,
+        id: `${NAME}/viewer`,
+        locale: NS,
+        inject: () => ({ hooks: { viewer: viewerSource } }),
+      }, MermaidViewer)
+      diagnostics.registered += 1
+      return dispose
+    })
+    diagnostics.applied = true
+  } catch (error) {
+    diagnostics.lastError = describe(error)
+    throw error
+  }
 }

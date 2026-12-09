@@ -14,6 +14,7 @@ export const EN: LocaleDictOf<'dsh-mermaid'> = {
   fit: 'Fit',
   expand: 'Full screen',
   close: 'Close',
+  crashed: 'The Mermaid layer itself failed; its reason is above the source.',
   failed: 'This diagram could not be rendered, so its source is shown instead.',
 }
 
@@ -30,5 +31,6 @@ export const ZH: LocaleDictOf<'dsh-mermaid'> = {
   fit: '适应',
   expand: '全屏查看',
   close: '关闭',
+  crashed: '图层自身渲染失败，原因显示在源码上方。',
   failed: '此图表无法渲染，已改为显示源码。',
 }
