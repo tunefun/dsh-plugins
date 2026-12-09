@@ -67,13 +67,28 @@ the Markdown editor are untouched.
 
 ## Install
 
-1. Open **Plugins** in the web GUI and choose **Add plugin**.
-2. Point it at this directory (a local directory installation links the
-   checkout, so `pnpm run build` output is used as-is). A fresh clone has no
-   `lib/` — the built bundles are not tracked — so run `pnpm install` and
-   `pnpm run build` first, or install an archive from `dist/`.
-3. Enable the bundle, then open a session and send a reply containing a
-   ```` ```mermaid ```` block.
+### From an archive (recommended)
+
+1. Get `dist/dsh-mermaid-<version>.tar.gz` — run `pnpm run build && pnpm run pack`,
+   or take the archive already in `dist/`.
+2. Open **Plugins** in the web GUI, choose **Add plugin**, and paste the archive's
+   absolute path. A path ending in `.tar.gz` or `.tgz` is installed as a tarball;
+   `dsh plugin --profile <name> add file:<path>` does the same from a CLI.
+3. Enable the bundle, then hard-reload the page (Ctrl+R / Cmd+R).
+
+A tarball install is a copy, not a link: rebuilding this checkout does not change
+it. To upgrade, install the next archive.
+
+### From this checkout (development)
+
+Point **Add plugin** at this directory: the install links the checkout, so the
+`pnpm run build` output is used as-is and a Loader restart picks up a new build.
+A fresh clone has no `lib/` (built bundles are not tracked), so run `pnpm install`
+and `pnpm run build` first.
+
+A link install carries a trap for the *next* install: replacing it with an archive
+fails while the link exists. See
+[Installing an archive after a linked install](#installing-an-archive-after-a-linked-install).
 
 ## Build
 
@@ -144,25 +159,38 @@ the plugin manager reads a path ending in `.tar.gz` or `.tgz` as a tarball, and
 `dsh plugin --profile <name> add file:<path>` does the same from a CLI. An HTTPS
 tarball URL is accepted too.
 
-A tarball install is a copy, not a link. Rebuilding this checkout does not change
-the installed plugin: rebuild, repack, and install the new archive to upgrade.
-The linked-directory install above stays the development loop.
+A tarball install is a copy, not a link, so a rebuild of this checkout never
+reaches the installed plugin: rebuild, repack, and install the next archive.
 
-### Switching from a linked install to an archive
+### Installing an archive after a linked install
 
-Remove the linked bundle first (**Plugins** → the bundle → remove), then install
-the archive. If `node_modules/@local/dsh-mermaid` is still a junction into this
-checkout, pnpm imports that directory as the package, meets this checkout's own
-`node_modules`, and fails with `ERR_PNPM_EPERM ... symlink` when the profile and
-the checkout are on different volumes (junctions cannot cross volumes, and
-creating a real symlink needs a Windows privilege). Delete the leftover
-reparse point and install again:
+Replacing a directory install with an archive fails while the old link is still
+in the profile. pnpm imports the linked directory as the package, finds this
+checkout's own `node_modules` inside it, and recreates those entries as symlinks
+— which Windows refuses across volumes or without the symlink privilege:
 
-```bat
-rmdir "C:\Users\<you>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
+```text
+[ERR_PNPM_EPERM] [importPackage ...\node_modules\@local\dsh-mermaid]
+  EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
+  -> '...\node_modules\@local\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
-`rmdir` removes only the junction, never this checkout.
+The checkout existing on disk is part of the symptom: remove it and the dangling
+link is replaced silently instead of imported. Fix it in three steps:
+
+1. **Plugins** → the bundle → remove.
+2. Delete the leftover link:
+
+   ```powershell
+   pwsh -File tools/remove-stale-install.ps1
+   ```
+
+   The script unlinks a junction without following it, so the checkout keeps
+   every file. Without PowerShell, the equivalent one-liner is
+   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@local\dsh-mermaid"`;
+   if `rmdir` answers "directory is not empty", that entry is a copied install
+   rather than a link — rerun the script with `-Force`.
+3. Install the archive again and hard-reload the page.
 
 ## Layout
 
@@ -180,5 +208,6 @@ rmdir "C:\Users\<you>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
 | `tsconfig.json` | Strict, `noEmit` type checking for `src/`. |
 | `build.mjs` | esbuild build that emits `lib/client.js` and `lib/client.mermaid.js`. |
 | `pack.mjs` | Reproducible `tar.gz` packaging for plugin-manager installs. |
+| `tools/remove-stale-install.ps1` | Unlinks a leftover directory install so an archive can be installed. |
 | `locale/*.json` | Plugin Manager title, description, and detail document. |
 | `docs/*` · `icon.svg` | Detail-page image and the plugin icon. |

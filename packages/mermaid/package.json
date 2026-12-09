@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-mermaid",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Render ```mermaid fences in the DSH chat as diagrams.",

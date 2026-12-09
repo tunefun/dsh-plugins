@@ -48,11 +48,26 @@ SVG 顶替原来的普通代码块：
 
 ## 安装
 
-1. 在 Web GUI 打开 **Plugins**，选择 **Add plugin**。
-2. 指向本目录（本地目录安装是链接签出目录，所以直接使用 `pnpm run build` 的产物）。
-   新克隆的仓库没有 `lib/`（构建产物不入版本库），请先执行 `pnpm install` 与
-   `pnpm run build`，或直接安装 `dist/` 下的归档。
-3. 启用该 bundle，然后打开一个会话并发送包含 ```` ```mermaid ```` 围栏的回复。
+### 用归档安装（推荐）
+
+1. 取得 `dist/dsh-mermaid-<版本>.tar.gz`：执行 `pnpm run build && pnpm run pack`，
+   或直接取用 `dist/` 里已有的归档。
+2. 在 Web GUI 打开 **Plugins** → **Add plugin**，填入归档的绝对路径。以 `.tar.gz` 或
+   `.tgz` 结尾的路径会按 tarball 安装；命令行等价写法是
+   `dsh plugin --profile <名字> add file:<路径>`。
+3. 启用该 bundle，然后硬刷新页面（Ctrl+R / Cmd+R）。
+
+tarball 安装是**拷贝**而不是链接：重新构建本仓库不会影响已安装的插件，升级就安装下一个
+归档。
+
+### 从本仓库安装（开发调试）
+
+把 **Add plugin** 指向本目录：安装会**链接**签出目录，`pnpm run build` 的产物直接生效，
+重载 Loader 行即可看到新构建。新克隆的仓库没有 `lib/`（构建产物不入版本库），请先执行
+`pnpm install` 与 `pnpm run build`。
+
+链接安装会给**下一次**安装埋一个坑：在链接仍然存在时改装有归档会失败。详见
+[链接安装之后改装归档](#链接安装之后改装归档)。
 
 ## 构建
 
@@ -114,22 +129,37 @@ pnpm run build
 `.tar.gz` 或 `.tgz` 结尾的路径识别为 tarball；命令行等价写法是
 `dsh plugin --profile <名字> add file:<路径>`，也接受 HTTPS 的 tarball 地址。
 
-tarball 安装是**拷贝**而不是链接：重新构建本仓库不会更新已安装的插件。升级时要重新
-构建、重新打包，再安装新归档。上面那种"本地目录链接安装"仍然适合开发调试。
+tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远不会影响已安装的插件：升级
+就是重新构建、重新打包，再安装下一个归档。
 
-### 从链接安装切换到归档安装
+### 链接安装之后改装归档
 
-先把已链接的 bundle 移除（**Plugins** → 该 bundle → 移除），再安装归档。如果
-`node_modules/@local/dsh-mermaid` 还是指向本仓库的 junction，pnpm 会把这个目录当成
-"已安装的包"导入，从而读到本仓库自己的 `node_modules`；当 profile 与仓库不在同一个
-盘时就会报 `ERR_PNPM_EPERM ... symlink`（junction 不能跨盘，而创建真正的符号链接在
-Windows 上需要额外权限）。删掉残留的重解析点再重装即可：
+在旧链接仍留在 profile 里时，用归档替换目录安装会失败。pnpm 会把链接指向的目录当成
+"已安装的包"导入，在里面读到本仓库自己的 `node_modules`，再尝试把这些条目重建成符号
+链接——Windows 在跨卷或缺少符号链接权限时就会拒绝：
 
-```bat
-rmdir "C:\Users\<你>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
+```text
+[ERR_PNPM_EPERM] [importPackage ...\node_modules\@local\dsh-mermaid]
+  EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
+  -> '...\node_modules\@local\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
-`rmdir` 只删除 junction 本身，不会动本仓库的任何文件。
+"本仓库目录存在"本身就是症状的一部分：目录一旦被删掉，残留链接变成悬空，pnpm 会静默
+替换而不是导入，于是不再报错。三步修好：
+
+1. **Plugins** → 该 bundle → 移除。
+2. 删掉残留链接：
+
+   ```powershell
+   pwsh -File tools/remove-stale-install.ps1
+   ```
+
+   脚本只解开 junction、绝不跟随它，因此本仓库的文件一个都不会少。没有 PowerShell 时
+   等价命令是
+   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@local\dsh-mermaid"`；
+   如果 `rmdir` 回答"目录不是空的"，说明那是一条拷贝安装而不是链接，用 `-Force` 重跑
+   脚本即可。
+3. 重新安装归档，并硬刷新页面。
 
 ## 目录结构
 
@@ -147,5 +177,6 @@ rmdir "C:\Users\<你>\.dsh\profiles\<profile>\node_modules\@local\dsh-mermaid"
 | `tsconfig.json` | 对 `src/` 的严格 `noEmit` 类型检查。 |
 | `build.mjs` | esbuild 构建脚本，产出 `lib/client.js` 与 `lib/client.mermaid.js`。 |
 | `pack.mjs` | 可复现的 `tar.gz` 打包，用于插件管理器安装。 |
+| `tools/remove-stale-install.ps1` | 解开残留的目录安装链接，让归档能够安装。 |
 | `locale/*.json` | 插件管理器的标题、描述与详情文档声明。 |
 | `docs/*` · `icon.svg` | 详情页配图与插件图标。 |
