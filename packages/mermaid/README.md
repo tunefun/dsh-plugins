@@ -102,7 +102,7 @@ pnpm run build
 
 | Artifact | Role |
 |---|---|
-| `lib/client.js` | The plugin entry: registers the fence layer and the stylesheet. Small, evaluated at boot. |
+| `lib/client.js` | The plugin entry: registers the fence layer, and installs its compiled stylesheet as the factory body starts. Small, evaluated at boot. |
 | `lib/client.mermaid.js` | The lazy chunk carrying Mermaid, fetched through `require.async('./client.mermaid.js')` on the first diagram. |
 
 Both are wrapped in the `window.__ModuleLoader__.load({ id, factory })` form the
@@ -131,6 +131,37 @@ every prop, key, or service that moved.
 The package is `"type": "module"`, so a `.ts` source is an ES module; esbuild
 emits the CommonJS body the loader wrapper expects, which leaves a free
 `require.async` reference resolving to the shell's factory `require`.
+
+### Styles
+
+Styles are authored the way the built-in client packages author them: as a CSS
+module (`src/client/index.module.css`), compiled by **lightningcss** with
+`cssModules.pattern = '[hash]_[local]'`, so every class in the bundle is scoped
+under a six-character hash and cannot collide with the host or another plugin.
+
+Each compiled sheet becomes two things in the artifact:
+
+- the **class map** the component imports (`styles.viewerPanel`), verified by the
+  build — a `styles.<name>` the stylesheet does not define fails the build
+  instead of passing `undefined` as a class name;
+- an **idempotent install** at the top of the factory body, byte-for-byte the
+  shape a built-in bundle emits:
+
+```js
+if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']') === null) {
+  const tag = document.createElement('style')
+  tag.setAttribute('data-plugin', '@local/dsh-mermaid')
+  tag.setAttribute('data-plugin-css', '@local/dsh-mermaid/index.module.css')
+  tag.textContent = css
+  document.head.appendChild(tag)
+}
+```
+
+That is the loader's contract: it claims `<style data-plugin>` tags created while
+the factory materializes and removes them when the entry unloads or reloads
+through HMR. The plugin therefore installs no styles from `apply` and writes no
+DOM of its own — the tag id is `<package>/<sheet>`, exactly like the shipped
+plugins.
 
 ### Updating a linked installation
 
@@ -201,7 +232,8 @@ link is replaced silently instead of imported. Fix it in three steps:
 | `src/client/index.ts` | Fence layer registration, the diagram card, and the `shell.overlay` viewer. |
 | `src/client/palette.ts` | Reads the diagram palette from the live theme tokens. |
 | `src/client/mermaid.ts` | Lazy chunk: Mermaid initialization and serialized `render`. |
-| `src/client/styles.ts` | Card and viewer stylesheet, injected once and owned by the plugin. |
+| `src/client/index.module.css` | Card and viewer styles: a CSS module whose class names the build hashes. |
+| `src/client/css.d.ts` | The class-map type of a `*.module.css` import. |
 | `src/client/locales.ts` | The plugin's own UI copy in English and Chinese. |
 | `src/client/env.d.ts` | Locale namespace merge, so dictionary keys are a compile-time contract. |
 | `src/client/globals.d.ts` | The shell's `require.async`, the one ambient the bundle needs. |

@@ -49,6 +49,7 @@
     "@deepseek-ai/dsh-package-manifest": "0.2.2-rc.5",
     "@types/react": "^19.3.3",
     "esbuild": "^0.25.10",
+    "lightningcss": "^1.33.0",
     "mermaid": "11.17.2",
     "typescript": "^7.0.2"
   }

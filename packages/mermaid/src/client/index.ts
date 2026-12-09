@@ -45,7 +45,9 @@ import type {
   SlotMap,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
-import { STYLES } from './styles'
+// The class map of the compiled stylesheet; the build also turns this import
+// into the idempotent `<style data-plugin-css>` install the loader claims.
+import styles from './index.module.css'
 import { EN, ZH } from './locales'
 import { readPalette } from './palette'
 
@@ -184,19 +186,6 @@ function zoomStyle(zoom: ZoomStep, natural: number | null): CSSProperties {
   // Custom properties are not part of CSSProperties; the cast keeps the object
   // shape checked while React still forwards `--*` keys.
   return style as CSSProperties
-}
-
-/**
- * Install the layer stylesheet as a plugin-owned style element.
- * @returns the disposer that removes it.
- */
-function installStyles(): () => void {
-  const element = document.createElement('style')
-  element.setAttribute('data-plugin', NAME)
-  element.setAttribute('data-plugin-css', NAME)
-  element.textContent = STYLES
-  document.head.append(element)
-  return () => { element.remove() }
 }
 
 /**
@@ -480,9 +469,9 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
   if (state.failed) {
     const error = h(
       'div',
-      { className: 'dsh-mermaid__error', role: 'note' },
-      h('p', { className: 'dsh-mermaid__error-title' }, translate('failed')),
-      state.message === '' ? null : h('pre', { className: 'dsh-mermaid__error-detail' }, state.message),
+      { className: styles.error, role: 'note' },
+      h('p', { className: styles.errorTitle }, translate('failed')),
+      state.message === '' ? null : h('pre', { className: styles.errorDetail }, state.message),
     )
     if (source === null) return error
     // The reason reads first, then the source it refers to.
@@ -493,43 +482,43 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
   const body = ready
     ? h('div', {
       ref: canvas,
-      className: 'dsh-mermaid__canvas',
+      className: styles.canvas,
       role: 'group',
       'aria-label': translate('diagram'),
       'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
       style: zoomStyle(zoom, state.natural),
       dangerouslySetInnerHTML: { __html: state.svg },
     })
-    : h('div', { className: 'dsh-mermaid__canvas dsh-mermaid__status' }, translate('rendering'))
+    : h('div', { className: `${styles.canvas} ${styles.status}` }, translate('rendering'))
   return h(
     'div',
-    { className: 'dsh-mermaid' },
+    { className: styles.card },
     h(
       'div',
-      { className: 'dsh-mermaid__banner' },
-      h('span', { className: 'dsh-mermaid__label' }, LABEL),
+      { className: styles.banner },
+      h('span', { className: styles.label }, LABEL),
       h(
         'span',
-        { className: 'dsh-mermaid__actions' },
+        { className: styles.actions },
         ready ? zoomControls(translate, zoom, step, reset) : null,
         ready
           ? h('button', {
             type: 'button',
-            className: 'dsh-mermaid__action',
+            className: styles.action,
             onClick: onExpand,
             'aria-label': translate('expand'),
           }, translate('expand'))
           : null,
         h(
           'button',
-          { type: 'button', className: 'dsh-mermaid__action', onClick: onCopy, 'aria-live': 'polite' },
+          { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
           translate(copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
         ),
       ),
     ),
     body,
     // Text alternative: the rendered SVG carries no accessible name of its own.
-    h('pre', { className: 'dsh-mermaid__source' }, code),
+    h('pre', { className: styles.source }, code),
   )
 }
 
@@ -550,18 +539,18 @@ function zoomControls(
 ): ReactNode {
   return h(
     'span',
-    { className: 'dsh-mermaid__zoom', title: translate('zoomHint') },
+    { className: styles.zoom, title: translate('zoomHint') },
     h('button', {
       type: 'button',
-      className: 'dsh-mermaid__action',
+      className: styles.action,
       onClick: () => { step(-1) },
       disabled: zoom === ZOOM_STEPS[0],
       'aria-label': translate('zoomOut'),
     }, '−'),
-    h('span', { className: 'dsh-mermaid__zoom-level', 'aria-live': 'polite' }, `${zoom}%`),
+    h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${zoom}%`),
     h('button', {
       type: 'button',
-      className: 'dsh-mermaid__action',
+      className: styles.action,
       onClick: () => { step(1) },
       disabled: zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1],
       'aria-label': translate('zoomIn'),
@@ -570,7 +559,7 @@ function zoomControls(
       ? null
       : h('button', {
         type: 'button',
-        className: 'dsh-mermaid__action',
+        className: styles.action,
         onClick: reset,
         'aria-label': translate('fit'),
       }, translate('fit')),
@@ -705,22 +694,22 @@ function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
 
   return h(
     'div',
-    { className: 'dsh-mermaid__viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': translate('diagram') },
-    h('div', { className: 'dsh-mermaid__viewer-mask', onClick: closeViewer, 'aria-hidden': 'true' }),
+    { className: styles.viewer, role: 'dialog', 'aria-modal': 'true', 'aria-label': translate('diagram') },
+    h('div', { className: styles.viewerMask, onClick: closeViewer, 'aria-hidden': 'true' }),
     h(
       'div',
-      { className: 'dsh-mermaid__viewer-panel', ref: panel, onClick: stopInsidePanel },
+      { className: styles.viewerPanel, ref: panel, onClick: stopInsidePanel },
       h(
         'div',
-        { className: 'dsh-mermaid__banner dsh-mermaid__viewer-header' },
-        h('span', { className: 'dsh-mermaid__label' }, LABEL),
+        { className: `${styles.banner} ${styles.viewerHeader}` },
+        h('span', { className: styles.label }, LABEL),
         h(
           'span',
-          { className: 'dsh-mermaid__actions' },
+          { className: styles.actions },
           zoomControls(translate, zoom, step, reset),
           h('button', {
             type: 'button',
-            className: 'dsh-mermaid__action',
+            className: styles.action,
             onClick: closeViewer,
             'aria-label': translate('close'),
             ref: closeButton,
@@ -729,7 +718,7 @@ function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
       ),
       h('div', {
         ref: body,
-        className: 'dsh-mermaid__viewer-body',
+        className: styles.viewerBody,
         'data-dragging': dragging ? 'true' : 'false',
         'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
         style: zoomStyle(zoom, natural),
@@ -753,7 +742,6 @@ export const inject: string[] = ['slots', 'locale', 'theme']
 export function apply(ctx: Context): void {
   const themeSource = createThemeSource(ctx)
   ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
-  ctx.effect(installStyles, 'dsh-mermaid: styles')
   ctx.slots.inject(SLOT, () => ctx.slots.register({
     name: SLOT,
     id: `${NAME}/fence-layer`,

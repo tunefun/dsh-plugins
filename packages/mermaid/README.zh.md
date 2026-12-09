@@ -81,7 +81,7 @@ pnpm run build
 
 | 产物 | 作用 |
 |---|---|
-| `lib/client.js` | 插件入口：注册围栏层与样式表。体积很小，启动时求值。 |
+| `lib/client.js` | 插件入口：注册围栏层，并在工厂体开始时安装编译好的样式表。体积很小，启动时求值。 |
 | `lib/client.mermaid.js` | 承载 Mermaid 的懒加载分块，第一张图出现时经 `require.async('./client.mermaid.js')` 取回。 |
 
 两者都包装成 Web 壳的客户端模块系统所注册的
@@ -106,6 +106,32 @@ pnpm run build
 包本身是 `"type": "module"`，因此 `.ts` 源码按 ES 模块处理；esbuild 输出 loader 包装
 所需的 CommonJS 体，其中的 `require.async` 自由引用在运行时解析到壳注入的工厂
 `require`。
+
+### 样式
+
+样式的写法与内置客户端包一致：写成 CSS 模块（`src/client/index.module.css`），由
+**lightningcss** 以 `cssModules.pattern = '[hash]_[local]'` 编译，产物里每个类名都带
+六位哈希前缀，因此不会和宿主或其它插件撞名。
+
+每张编译后的样式表在产物里变成两样东西：
+
+- 组件导入的**类名映射**（`styles.viewerPanel`），并且构建会校验：源码里
+  `styles.<name>` 若在样式表中不存在，构建直接失败，而不是把 `undefined` 当类名传下去；
+- 工厂体开头的一段**幂等安装**，形状与内置包逐字一致：
+
+```js
+if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']') === null) {
+  const tag = document.createElement('style')
+  tag.setAttribute('data-plugin', '@local/dsh-mermaid')
+  tag.setAttribute('data-plugin-css', '@local/dsh-mermaid/index.module.css')
+  tag.textContent = css
+  document.head.appendChild(tag)
+}
+```
+
+这就是 loader 的契约：它会在工厂体实例化期间认领新建的 `<style data-plugin>` 标签，
+并在插件卸载或 HMR 重载时移除。因此本插件不再从 `apply` 里注入样式，也不自己写 DOM；
+标签 id 是 `<包名>/<文件名>`，与随包发布的插件完全相同。
 
 ### 更新本地链接安装
 
@@ -170,7 +196,8 @@ tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远�
 | `src/client/index.ts` | 围栏层注册、图表卡片，以及 `shell.overlay` 里的全屏视图。 |
 | `src/client/palette.ts` | 从实时主题令牌读出图表配色。 |
 | `src/client/mermaid.ts` | 懒加载分块：Mermaid 初始化与串行化的 `render`。 |
-| `src/client/styles.ts` | 卡片与全屏视图的样式表，由插件注入并持有。 |
+| `src/client/index.module.css` | 卡片与全屏视图的样式：CSS 模块，类名由构建过程哈希。 |
+| `src/client/css.d.ts` | `*.module.css` 导入的类名映射类型。 |
 | `src/client/locales.ts` | 插件自身界面文案（中文与英文）。 |
 | `src/client/env.d.ts` | locale 命名空间合并，让文案键成为编译期契约。 |
 | `src/client/globals.d.ts` | 壳注入的 `require.async`，本包唯一需要的外部环境声明。 |
