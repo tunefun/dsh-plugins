@@ -628,14 +628,28 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
     onClick: () => setShowSource(value => !value),
   }, showSource ? text(translate, 'render') : text(translate, 'source'))
 
-  // The source view keeps the fence's own code block and adds one action row beneath it,
-  // so the card's banner never sits above the code block's own header.
+  // The source view draws its own header so Render sits on the copy button's row; the
+  // fence's code block belongs to the shell, and nothing may be injected into its chrome.
   if (showSource) {
     return h(
-      Fragment,
-      null,
-      source ?? null,
-      h('div', { className: styles.toggleRow }, toggle),
+      'div',
+      { className: styles.sourceCard },
+      h(
+        'div',
+        { className: styles.sourceHeader },
+        h('span', { className: styles.sourceLabel }, label),
+        h(
+          'span',
+          { className: styles.actions },
+          toggle,
+          h(
+            'button',
+            { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
+            text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
+          ),
+        ),
+      ),
+      h('pre', { className: styles.sourceCode }, code),
     )
   }
 
