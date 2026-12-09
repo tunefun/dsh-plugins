@@ -563,7 +563,7 @@ function zoomControls(translate: Translate | undefined, zoom: number, step: (dir
  * @returns the card, or the source with an error card.
  */
 function Diagram({ code, source, translate, streaming, mode, label }: DiagramProps): ReactElement {
-  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`${mode === 'latex' ? 'page' : 'render'}/${encode(code)}`)), [code, mode])
+  const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`${mode === 'tikz' ? 'render' : 'page'}/${encode(code)}`)), [code, mode])
   const initial = url === null ? undefined : settled.get(url)
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
   const [copyState, setCopyState] = useState<CopyState>(null)
@@ -607,29 +607,6 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
 
   useWheelZoom(canvas, step, ready)
 
-  const toggle = mode === 'tikz'
-    ? null
-    : h('button', {
-      type: 'button',
-      className: styles.action,
-      'aria-pressed': showSource ? 'false' : 'true',
-      onClick: () => setShowSource(current => !current),
-    }, showSource ? text(translate, 'render') : text(translate, 'source'))
-
-  if (showSource) {
-    return h(
-      'div',
-      { className: styles.root },
-      h(
-        'div',
-        { className: styles.banner },
-        h('span', { className: styles.label }, label),
-        h('span', { className: styles.actions }, toggle),
-      ),
-      source ?? null,
-    )
-  }
-
   const onCopy = useCallback(() => {
     void copyText(code).then((ok) => {
       setCopyState(ok ? 'copied' : 'failed')
@@ -643,6 +620,24 @@ function Diagram({ code, source, translate, streaming, mode, label }: DiagramPro
   const onExpand = useCallback(() => {
     if (current !== null) openViewer(renderId, current)
   }, [renderId, state])
+
+  const toggle = h('button', {
+    type: 'button',
+    className: styles.action,
+    'aria-pressed': showSource ? 'false' : 'true',
+    onClick: () => setShowSource(value => !value),
+  }, showSource ? text(translate, 'render') : text(translate, 'source'))
+
+  // The source view keeps the fence's own code block and adds one action row beneath it,
+  // so the card's banner never sits above the code block's own header.
+  if (showSource) {
+    return h(
+      Fragment,
+      null,
+      source ?? null,
+      h('div', { className: styles.toggleRow }, toggle),
+    )
+  }
 
   if (state.kind === 'error' || state.kind === 'unavailable') {
     const failed = state.kind === 'error'

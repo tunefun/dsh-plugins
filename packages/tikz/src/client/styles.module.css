@@ -182,6 +182,12 @@ calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
   background: var(--dsw-alias-markdown-code-block);
   cursor: grab;
 }
+.toggleRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
 .viewerBody[data-dragging='true'] {
   cursor: grabbing;
 }
