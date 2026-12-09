@@ -75,6 +75,11 @@ function cssModules(styles) {
 /**
  * One idempotent style install: the same shape a built-in bundle emits, so the
  * loader claims the tag for this package and removes it on unload.
+ *
+ * The guard calls `JSON.stringify` at runtime, exactly as the preset does: the
+ * quoted form it returns is what makes `[data-plugin-css=…]` a valid selector.
+ * Folding it at build time would embed the value without quotes and the selector
+ * would throw.
  * @param style - the compiled sheet.
  * @param index - position, giving each install its own locals.
  * @returns the install source, evaluated as the factory body starts.
@@ -82,7 +87,7 @@ function cssModules(styles) {
 function styleInstall(style, index) {
   const tag = `__dshStyleTag${index}`
   const id = JSON.stringify(style.id)
-  return `if(typeof document!=="undefined"&&document.querySelector("style[data-plugin-css="+${id}+"]")===null){`
+  return `if(typeof document!=="undefined"&&document.querySelector("style[data-plugin-css="+JSON.stringify(${id})+"]")===null){`
     + `var ${tag}=document.createElement("style");`
     + `${tag}.setAttribute("data-plugin",${JSON.stringify(PACKAGE)});`
     + `${tag}.setAttribute("data-plugin-css",${id});`

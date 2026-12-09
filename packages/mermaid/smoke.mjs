@@ -21,8 +21,17 @@ let registration
 globalThis.window = { __ModuleLoader__: { load(record) { registration = record } } }
 /** The two DOM operations the factory performs for its stylesheet. */
 const styleTags = []
+const queries = []
 globalThis.document = {
-  querySelector: () => null,
+  querySelector: (selector) => {
+    queries.push(selector)
+    // Reject the shape a pre-folded id produces; the browser would throw here, so
+    // the harness does too instead of quietly returning null.
+    if (!/^style\[data-plugin-css="[^"\\]+"\]$/.test(selector)) {
+      throw new Error(`Document.querySelector: '${selector}' is not a valid selector`)
+    }
+    return null
+  },
   createElement: (tag) => {
     const element = { tag, attrs: {}, textContent: '', setAttribute(key, value) { this.attrs[key] = value } }
     styleTags.push(element)
@@ -41,6 +50,10 @@ const exports = registration.factory((specifier) => {
   throw new Error(`smoke: unexpected module request ${specifier}`)
 })
 console.log(`factory ok: exports ${Object.keys(exports).join(', ')}`)
+const expectedSelector = 'style[data-plugin-css="@local/dsh-mermaid/index.module.css"]'
+if (queries.length !== 1 || queries[0] !== expectedSelector) {
+  throw new Error(`smoke: style guard used ${JSON.stringify(queries)} instead of ${expectedSelector}`)
+}
 console.log(`style tags installed: ${styleTags.length} ${styleTags.map(tag => JSON.stringify(tag.attrs)).join(' ')}`)
 
 const React = pluginRequire('react')

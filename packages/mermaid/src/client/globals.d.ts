@@ -14,9 +14,3 @@ declare const require: {
    */
   async(specifier: string): Promise<unknown>
 }
-
-/**
- * Temporary install diagnostic, read from the browser console as
- * `__dshMermaid()`. Removed once the layer is confirmed on screen.
- */
-declare var __dshMermaid: (() => Record<string, unknown>) | undefined

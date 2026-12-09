@@ -100,20 +100,6 @@ type ViewerProps = PropsRuntime<typeof OVERLAY>
 /** Monotonic source of unique Mermaid render ids within this page. */
 let renderSequence = 0
 
-/**
- * Temporary install diagnostic: which stage of the bundle the page reached.
- * Read it from the console with `__dshMermaid()`; remove once the layer is
- * confirmed again.
- */
-const diagnostics = {
-  materialized: true,
-  applied: false,
-  registered: 0,
-  renders: 0,
-  crashed: 0,
-  lastError: '',
-}
-globalThis.__dshMermaid = () => ({ ...diagnostics })
 
 /** The lazy renderer chunk's exports, as the chunk module declares them. */
 interface RendererChunk {
@@ -425,8 +411,6 @@ class FenceSafety extends Component<FenceSafetyProps, FenceSafetyState> {
    * @returns the next state.
    */
   static getDerivedStateFromError(error: unknown): FenceSafetyState {
-    diagnostics.crashed += 1
-    diagnostics.lastError = describe(error)
     return { error: describe(error) }
   }
 
@@ -450,7 +434,6 @@ class FenceSafety extends Component<FenceSafetyProps, FenceSafetyState> {
  * @returns the diagram card or the code block.
  */
 function MermaidFenceBody(props: FenceLayerProps): ReactNode {
-  diagnostics.renders += 1
   const { code, streaming, children, t, useTheme } = props
   const subscribeToTheme = useTheme ?? noThemeHook
   const revision = subscribeToTheme((snapshot: ThemeSnapshot) => snapshot.revision)
@@ -822,33 +805,19 @@ export const inject: string[] = ['slots', 'locale', 'theme']
  * @param ctx - the client plugin context.
  */
 export function apply(ctx: Context): void {
-  try {
-    const themeSource = createThemeSource(ctx)
-    ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
-    ctx.slots.inject(SLOT, () => {
-      const dispose = ctx.slots.register({
-        name: SLOT,
-        id: `${NAME}/fence-layer`,
-        key: KEY,
-        locale: NS,
-        inject: () => ({ hooks: { theme: themeSource } }),
-      }, MermaidFenceLayer)
-      diagnostics.registered += 1
-      return dispose
-    })
-    ctx.slots.inject(OVERLAY, () => {
-      const dispose = ctx.slots.register({
-        name: OVERLAY,
-        id: `${NAME}/viewer`,
-        locale: NS,
-        inject: () => ({ hooks: { viewer: viewerSource } }),
-      }, MermaidViewer)
-      diagnostics.registered += 1
-      return dispose
-    })
-    diagnostics.applied = true
-  } catch (error) {
-    diagnostics.lastError = describe(error)
-    throw error
-  }
+  const themeSource = createThemeSource(ctx)
+  ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
+  ctx.slots.inject(SLOT, () => ctx.slots.register({
+    name: SLOT,
+    id: `${NAME}/fence-layer`,
+    key: KEY,
+    locale: NS,
+    inject: () => ({ hooks: { theme: themeSource } }),
+  }, MermaidFenceLayer))
+  ctx.slots.inject(OVERLAY, () => ctx.slots.register({
+    name: OVERLAY,
+    id: `${NAME}/viewer`,
+    locale: NS,
+    inject: () => ({ hooks: { viewer: viewerSource } }),
+  }, MermaidViewer))
 }
