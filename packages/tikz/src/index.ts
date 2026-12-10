@@ -966,7 +966,7 @@ export function apply(ctx: HostContext, config: Settings): void {
     void probe.then((toolchain) => {
       if (cancelled) return
       dispose = promptCtx.systemPrompt.section({
-        name: 'plugin:tikz-diagrams',
+        name: 'ui:tikz',
         order: 9500,
         text: promptText(toolchain, settings),
       })
