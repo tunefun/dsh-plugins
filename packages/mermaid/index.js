@@ -7,8 +7,8 @@
  * diagram would be clearer.
  *
  * The section follows the shipped `ui:*` contributors (see
- * `dsh-deliverable-file-references`): UI guidance lives near the end of the prompt,
- * after tool instructions and before the deployment persona suffix.
+ * `dsh-deliverable-file-references`): UI and presentation guidance lives with the
+ * reusable instructions, before the local paths and endpoints that follow them.
  */
 
 /**
@@ -21,11 +21,18 @@ const GUIDANCE = 'This chat renders ```mermaid fenced code blocks as diagrams fo
   + 'compact enough to read in a chat column.'
 
 /**
- * Position just after the web-surface description and before the deployment
- * persona suffix (`WEB_SURFACE: 10100`, suffix `10200` in the prompt order table);
- * external contributors may use any finite order.
+ * Position in the reusable-instruction band of the prompt order table: after
+ * `DELIVERABLE_FILE_REFERENCES` (9000, how to present results and file links) and
+ * before the local-facts sections (`WEB_SURFACE` 10100 and later, which the table
+ * documents as following reusable instructions). Diagram guidance is presentation
+ * advice, so it belongs beside the other presentation advice rather than among the
+ * local paths and endpoints.
+ *
+ * Sharing a number with another contributor is legal — equal orders sort by name
+ * (code-unit order) — so a second diagram bundle lands in the same block
+ * deterministically.
  */
-const ORDER = 10150
+const ORDER = 9500
 
 /** Prompt registry: this bundle's only Host dependency. */
 export const inject = ['systemPrompt']

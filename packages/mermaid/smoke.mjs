@@ -108,7 +108,11 @@ if (sections.length !== 1) throw new Error(`smoke: host half registered ${sectio
 const [section] = sections
 console.log(`prompt section: ${section.name} @ ${section.order} (${section.text.length} chars)`)
 if (section.name !== 'ui:mermaid') throw new Error(`smoke: unexpected section name ${section.name}`)
-if (!(section.order > 10100 && section.order < 10200)) throw new Error(`smoke: section order ${section.order} is outside the UI band`)
+// The reusable-presentation band: after DELIVERABLE_FILE_REFERENCES (9000), before
+// the local-facts sections that start at WEB_SURFACE (10100).
+if (!(section.order >= 9000 && section.order < 10100)) {
+  throw new Error(`smoke: section order ${section.order} is outside the presentation band`)
+}
 for (const phrase of ['```mermaid', 'light or dark theme', 'chat column']) {
   if (!section.text.includes(phrase)) throw new Error(`smoke: guidance omits ${JSON.stringify(phrase)}`)
 }
