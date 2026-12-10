@@ -109,6 +109,6 @@ const [section] = sections
 console.log(`prompt section: ${section.name} @ ${section.order} (${section.text.length} chars)`)
 if (section.name !== 'ui:mermaid') throw new Error(`smoke: unexpected section name ${section.name}`)
 if (!(section.order > 10100 && section.order < 10200)) throw new Error(`smoke: section order ${section.order} is outside the UI band`)
-for (const phrase of ['```mermaid', 'mermaid` fence language', 'light or dark theme']) {
+for (const phrase of ['```mermaid', 'light or dark theme', 'chat column']) {
   if (!section.text.includes(phrase)) throw new Error(`smoke: guidance omits ${JSON.stringify(phrase)}`)
 }

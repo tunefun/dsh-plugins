@@ -47,11 +47,10 @@ the Markdown editor are untouched.
 
 - The Host half registers one `ui:mermaid` prompt section, so the model knows this
   client renders diagrams at all: it names the fence language that renders, the
-  cases a diagram is worth writing, and the languages that stay code (`dot`,
-  `graphviz`, `plantuml`). It sits with the shipped UI guidance — after tool
-  instructions, before the deployment persona suffix — and is about 550
-  characters. Without it the model has no way to know, and writes prose or a
-  `dot` fence where a diagram would be clearer.
+  cases a diagram is worth writing, and that the drawing should fit a chat column.
+  It sits with the shipped UI guidance — after tool instructions, before the
+  deployment persona suffix — and is about 330 characters. Without it the model
+  has no way to know, and writes prose where a diagram would be clearer.
 
 ## Limits
 
