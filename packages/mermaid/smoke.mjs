@@ -11,7 +11,7 @@
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const target = process.argv[2] ?? join(root, 'lib/client.js')
@@ -94,4 +94,21 @@ const hashed = [...html.matchAll(/class="([^"]+)"/g)].map(match => match[1])
 console.log(`class names: ${hashed.join(' | ')}`)
 if (!hashed.some(name => /^[A-Za-z0-9]{6}_card$/.test(name))) {
   throw new Error('smoke: the card did not render with its compiled class name')
+}
+
+/*
+ * Host half: it must register the model-facing guidance that this client renders
+ * mermaid fences, under the `ui:*` name and position the shipped contributors use.
+ */
+const host = await import(pathToFileURL(join(root, 'index.js')).href)
+if (host.inject?.includes('systemPrompt') !== true) throw new Error('smoke: host half does not inject systemPrompt')
+const sections = []
+host.apply({ systemPrompt: { section: (section) => { sections.push(section) } } })
+if (sections.length !== 1) throw new Error(`smoke: host half registered ${sections.length} prompt sections`)
+const [section] = sections
+console.log(`prompt section: ${section.name} @ ${section.order} (${section.text.length} chars)`)
+if (section.name !== 'ui:mermaid') throw new Error(`smoke: unexpected section name ${section.name}`)
+if (!(section.order > 10100 && section.order < 10200)) throw new Error(`smoke: section order ${section.order} is outside the UI band`)
+for (const phrase of ['```mermaid', 'mermaid` fence language', 'light or dark theme']) {
+  if (!section.text.includes(phrase)) throw new Error(`smoke: guidance omits ${JSON.stringify(phrase)}`)
 }

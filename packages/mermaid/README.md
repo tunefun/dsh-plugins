@@ -45,6 +45,14 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
 Only the `mermaid` fence language is claimed. Other fences, file previews, and
 the Markdown editor are untouched.
 
+- The Host half registers one `ui:mermaid` prompt section, so the model knows this
+  client renders diagrams at all: it names the fence language that renders, the
+  cases a diagram is worth writing, and the languages that stay code (`dot`,
+  `graphviz`, `plantuml`). It sits with the shipped UI guidance — after tool
+  instructions, before the deployment persona suffix — and is about 550
+  characters. Without it the model has no way to know, and writes prose or a
+  `dot` fence where a diagram would be clearer.
+
 ## Limits
 
 - Rendering is local: Mermaid is bundled in the plugin's lazy client chunk, so a
@@ -64,6 +72,9 @@ the Markdown editor are untouched.
 - Fence `meta` (the rest of the info string) is ignored.
 - The plugin renders through the web client only; Headless and SDK sessions
   never render chat UI.
+- The prompt section is Host-side and unconditional: a profile that installs this
+  bundle without a web client would still tell the model that diagrams render.
+  Disabling the bundle removes both halves.
 
 ## Install
 
@@ -227,7 +238,7 @@ link is replaced silently instead of imported. Fix it in three steps:
 
 | Path | Role |
 |---|---|
-| `index.js` | Host half: an empty `apply`, because the bundle exists for its client module. |
+| `index.js` | Host half: registers the `ui:mermaid` prompt section that tells the model diagrams render. |
 | `cordis.patch.yml` | Inserts the `dsh-mermaid` Loader entry. |
 | `src/client/index.ts` | Fence layer registration, the diagram card, and the `shell.overlay` viewer. |
 | `src/client/palette.ts` | Reads the diagram palette from the live theme tokens. |
