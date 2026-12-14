@@ -5,12 +5,10 @@ name: release
 #
 # Assets per release:
 #   tunefun-dsh-mermaid-<version>.tgz   tunefun-dsh-tikz-<version>.tgz
-#   tunefun-dsh-mermaid.tgz             tunefun-dsh-tikz.tgz        (stable alias)
 #   SHA256SUMS
 #
-# The aliases make `releases/latest/download/tunefun-dsh-mermaid.tgz` usable, but
-# a tarball URL is cached by pnpm: an alias only changes what a *fresh* install
-# gets. Pin the versioned asset name for reproducible installs.
+# The asset names are the only names: no unversioned aliases, so a release holds
+# exactly one copy of each package. A profile therefore pins the versioned URL.
 
 on:
   push:
@@ -69,18 +67,19 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Checksums and stable aliases
+      - name: Checksums
         run: |
           cd dist
           sha256sum *.tgz > SHA256SUMS
-          for f in *.tgz; do
-            cp "$f" "$(echo "$f" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\.tgz$/.tgz/')"
-          done
-          ls -1
+          cat SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         # The publish job has no checkout, so gh cannot infer the repository from
-        # the working directory: name it explicitly.
-        run: gh release create "$TAG" dist/*.tgz dist/SHA256SUMS -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+        # the working directory: name it explicitly. Replacing an existing release
+        # keeps a re-run (or a re-pushed tag) idempotent and drops assets a previous
+        # run left behind.
+        run: |
+          gh release delete "$TAG" --yes -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$TAG" dist/*.tgz dist/SHA256SUMS -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes

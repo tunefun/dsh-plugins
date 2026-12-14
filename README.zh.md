@@ -41,14 +41,11 @@ cd packages/mermaid && pnpm run pack   # 生成 dist/tunefun-dsh-mermaid-<versio
 }
 ```
 
-每次 release 两个包都会挂在同一个 release 里，所以这里也可以指向 GitHub Release：带版本号的
-URL 可复现，`latest` 跟随最新 release 但不锁定版本：
+每次 release 两个包都会挂在同一个 release 里，所以这里也可以指向 GitHub Release。URL 同时带
+tag 和版本号，可复现：
 
 ```jsonc
-// 锁定版本
 "@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/download/<tag>/tunefun-dsh-mermaid-0.3.7.tgz"
-// 跟随最新 release（稳定资产名）
-"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
 ## 发布
@@ -59,7 +56,6 @@ URL 可复现，`latest` 跟随最新 release 但不锁定版本：
 | --- | --- |
 | `tunefun-dsh-mermaid-<version>.tgz` | 配置里锁定版本用这个 |
 | `tunefun-dsh-tikz-<version>.tgz` | 同上 |
-| `tunefun-dsh-mermaid.tgz`、`tunefun-dsh-tikz.tgz` | 稳定别名，供 `releases/latest/download/` 使用 |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
 
 ```bash
@@ -67,8 +63,8 @@ git tag v2026.12.14
 git push origin v2026.12.14        # .github/workflows/release.yml 构建、打包并上传
 ```
 
-稳定别名支持"装最新"，但 pnpm 会按 URL 缓存 tarball：别名只决定**全新安装**拿到什么，已经装过
-的机器要删掉 lockfile 里那条记录才会重新下载。要可复现，就锁带版本号的那个资产名。
+所有资产名都带版本号，所以每个 release 里每个包只有一份，也不提供 `releases/latest/download/`
+这种捷径：配置里写死要哪个 tag。这同时绕开了 pnpm 的 tarball 缓存——URL 只在包本身变化时才变。
 
 ## 历史
 

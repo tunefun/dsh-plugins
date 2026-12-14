@@ -44,14 +44,11 @@ cd packages/mermaid && pnpm run pack   # writes dist/tunefun-dsh-mermaid-<versio
 }
 ```
 
-Each release carries both packages, so the same line can point at a GitHub Release instead —
-a versioned URL is reproducible, `latest` follows the newest release but is not pinned:
+Each release carries both packages, so the same line can point at a GitHub Release instead.
+The URL names the tag and the versioned asset, so it is reproducible:
 
 ```jsonc
-// pinned
 "@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/download/<tag>/tunefun-dsh-mermaid-0.3.7.tgz"
-// newest release (stable asset name)
-"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
 ## Releases
@@ -63,7 +60,6 @@ version.
 | --- | --- |
 | `tunefun-dsh-mermaid-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
-| `tunefun-dsh-mermaid.tgz`, `tunefun-dsh-tikz.tgz` | stable aliases, for `releases/latest/download/` |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash
@@ -71,10 +67,9 @@ git tag v2026.12.14
 git push origin v2026.12.14        # .github/workflows/release.yml builds, packs and uploads
 ```
 
-The alias names make "install whatever is newest" possible, but a tarball URL is cached by
-pnpm, so an alias only decides what a *fresh* install gets — a machine that already installed
-one keeps it until the lockfile entry is removed. Pin the versioned asset for anything
-reproducible.
+Every asset name carries a version, so a release holds exactly one copy of each package and
+no `releases/latest/download/` shortcut exists: a profile names the tag it wants. That also
+side-steps the tarball caching in pnpm — the URL only changes when the package does.
 
 ## History
 
