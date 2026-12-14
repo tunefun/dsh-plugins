@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build output: `pnpm run build` regenerates both from src/.
+lib/
+
+# Packed releases: `pnpm pack --pack-destination dist` regenerates them, and the
+# profile installs from dist/local-tikz-diagrams-<version>.tgz, not from the repo.
+dist/
+
+# Local scratch (probe documents and their TeX output)\n.tmp-tikz/\n\n# Editor and OS noise
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log

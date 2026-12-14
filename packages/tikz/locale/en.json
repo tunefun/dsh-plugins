@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "TikZ diagrams",
+    "description": "Renders ```tikz code fences in Chat as SVG diagrams. Write a fence tagged tikz, or ask the agent for a TikZ figure, and the code block is replaced by the drawing once the message stops streaming. Diagrams compile on this machine with an embedded WebAssembly TeX engine: no LaTeX installation and no network request, with the first diagram of a session taking a few seconds. That engine carries Computer Modern only, so non-ASCII labels cannot be typeset; when the machine also has a TeX distribution (xelatex and dvisvgm), a fence with non-ASCII text is compiled by it instead, which supports CJK and pgfplots and emits text as glyph outlines. The `math` fence and $...$ inline math are unchanged, and every other fence keeps its code block. A full LaTeX document in the fence is accepted, though its own \\documentclass is dropped. The embedded engine preloads amsmath and amssymb, and has no pgfplots, pgfcalendar, or circuitikz. When a diagram fails, its code block stays visible with the TeX error below it.",
+    "detail": "docs/DETAIL.md"
+  }
+}

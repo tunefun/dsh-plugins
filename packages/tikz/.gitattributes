@@ -1,0 +1,6 @@
+# Normalize line endings in the repository; working copies stay LF everywhere so
+# scripts, the injected stylesheet, and the client bundle match what the author wrote.
+* text=auto eol=lf
+
+*.png binary
+*.webp binary
