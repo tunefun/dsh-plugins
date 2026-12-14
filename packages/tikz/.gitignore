@@ -8,7 +8,10 @@ lib/
 # profile installs from dist/local-tikz-diagrams-<version>.tgz, not from the repo.
 dist/
 
-# Local scratch (probe documents and their TeX output)\n.tmp-tikz/\n\n# Editor and OS noise
+# Local scratch (probe documents and their TeX output)
+.tmp-tikz/
+
+# Editor and OS noise
 .idea/
 .vscode/
 Thumbs.db
