@@ -81,4 +81,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
-        run: gh release create "$TAG" dist/*.tgz dist/SHA256SUMS --title "$TAG" --generate-notes
+        # The publish job has no checkout, so gh cannot infer the repository from
+        # the working directory: name it explicitly.
+        run: gh release create "$TAG" dist/*.tgz dist/SHA256SUMS -R "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
