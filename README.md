@@ -54,6 +54,28 @@ a versioned URL is reproducible, `latest` follows the newest release but is not 
 "@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
+## Releases
+
+A release is a release train: one tag carries both packages, and each asset keeps its own
+version.
+
+| Asset | Use |
+| --- | --- |
+| `tunefun-dsh-mermaid-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-mermaid.tgz`, `tunefun-dsh-tikz.tgz` | stable aliases, for `releases/latest/download/` |
+| `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
+
+```bash
+git tag v2026.12.14
+git push origin v2026.12.14        # .github/workflows/release.yml builds, packs and uploads
+```
+
+The alias names make "install whatever is newest" possible, but a tarball URL is cached by
+pnpm, so an alias only decides what a *fresh* install gets — a machine that already installed
+one keeps it until the lockfile entry is removed. Pin the versioned asset for anything
+reproducible.
+
 ## History
 
 Both plugins were developed as standalone repositories. Their history was imported with

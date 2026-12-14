@@ -51,6 +51,25 @@ URL 可复现，`latest` 跟随最新 release 但不锁定版本：
 "@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
+## 发布
+
+每次发布是"发布列车"：一个 tag 带上两个包，资产各自保留自己的版本号。
+
+| 资产 | 用途 |
+| --- | --- |
+| `tunefun-dsh-mermaid-<version>.tgz` | 配置里锁定版本用这个 |
+| `tunefun-dsh-tikz-<version>.tgz` | 同上 |
+| `tunefun-dsh-mermaid.tgz`、`tunefun-dsh-tikz.tgz` | 稳定别名，供 `releases/latest/download/` 使用 |
+| `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
+
+```bash
+git tag v2026.12.14
+git push origin v2026.12.14        # .github/workflows/release.yml 构建、打包并上传
+```
+
+稳定别名支持"装最新"，但 pnpm 会按 URL 缓存 tarball：别名只决定**全新安装**拿到什么，已经装过
+的机器要删掉 lockfile 里那条记录才会重新下载。要可复现，就锁带版本号的那个资产名。
+
 ## 历史
 
 两个插件原来都是独立仓库。导入时用 `git filter-repo --to-subdirectory-filter` 把提交路径
