@@ -1,0 +1,10 @@
+# Dependencies and build output are ignored inside each package; this keeps the
+# repository root clean as well.
+node_modules/
+
+# Editor and OS noise
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log
