@@ -1,0 +1,15 @@
+<svg width="640" height="300" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A diagram card with a banner and a three-node flowchart">
+  <rect x="40" y="40" width="560" height="220" rx="16" fill="#F1F4F9" stroke="#C7CFDB" stroke-width="1.5"/>
+  <path d="M40 56a16 16 0 0 1 16-16h528a16 16 0 0 1 16 16v22H40z" fill="#E4E9F2"/>
+  <path d="M56 52h64M56 61h36" stroke="#9AA7BC" stroke-width="4" stroke-linecap="round"/>
+  <path d="M536 52h32M576 52h32" stroke="#B4BFCF" stroke-width="4" stroke-linecap="round"/>
+  <path d="M220 143h190" stroke="#8C99AD" stroke-width="2" stroke-linecap="round"/>
+  <path d="M402 137l10 6-10 6z" fill="#8C99AD"/>
+  <path d="M155 166v39a8 8 0 0 0 8 8h84" stroke="#8C99AD" stroke-width="2" stroke-linecap="round"/>
+  <path d="M247 207l-10 6 10 6z" fill="#8C99AD"/>
+  <path d="M485 166v39a8 8 0 0 1-8 8h-84" stroke="#8C99AD" stroke-width="2" stroke-linecap="round"/>
+  <path d="M393 207l10 6-10 6z" fill="#8C99AD"/>
+  <rect x="90" y="120" width="130" height="46" rx="10" fill="#FFFFFF" stroke="#8C99AD" stroke-width="1.5"/>
+  <rect x="420" y="120" width="130" height="46" rx="10" fill="#FFFFFF" stroke="#8C99AD" stroke-width="1.5"/>
+  <rect x="255" y="190" width="130" height="46" rx="10" fill="#4176E6"/>
+</svg>

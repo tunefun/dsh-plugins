@@ -1,0 +1,6 @@
+# Normalize line endings in the repository; working copies stay LF everywhere so
+# scripts, CSS templates, and the built bundles match what the author wrote.
+* text=auto eol=lf
+
+*.png binary
+*.webp binary

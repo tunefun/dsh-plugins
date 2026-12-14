@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output: `pnpm run build` regenerates both, and the 3.5 MB Mermaid chunk
+# does not belong in history.
+lib/
+dist/
+
+# Editor and OS noise
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log

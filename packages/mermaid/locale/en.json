@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Mermaid diagrams",
+    "description": "Renders ```mermaid fenced code blocks in chat replies as diagrams: flowcharts, sequence, class, state, entity-relationship, gantt, pie, and the other Mermaid diagram types. A diagram appears when a reply settles and follows the light or dark theme; while a reply is still streaming, or when Mermaid cannot parse the block, the plain code block stays visible instead — a parse failure also shows Mermaid's own error message above the source. Each diagram has Copy source, zoom controls (−, +, Fit, and Ctrl/Cmd + wheel) and a Full screen action that opens it in a masked viewer with drag-to-pan, so a diagram scaled down to the message width can still be read; very large blocks keep the code block instead of a diagram. Mermaid is bundled with the plugin, so rendering makes no network request, and only the ```mermaid fence is claimed — other fences, file previews, and the Markdown editor are unchanged. Disabling the plugin returns every fence to a code block.",
+    "detail": "docs/DETAIL.md"
+  }
+}

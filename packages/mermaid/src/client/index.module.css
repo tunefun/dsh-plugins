@@ -1,0 +1,234 @@
+/*
+ * Card and full-screen viewer styles for the mermaid fence layer.
+ *
+ * Compiled by lightningcss with `cssModules.pattern = '[hash]_[local]'`, the same
+ * treatment the built-in client packages get: every class below is a local that
+ * the emitted style tag carries under its hashed name, so nothing can collide
+ * with the host or another plugin.
+ *
+ * Every color, radius, and font comes from `--dsw-*` tokens so both surfaces
+ * follow the active light or dark palette. The in-card block copies the shipped
+ * Markdown code block (`FenceCodeBlock`): a 16 px block radius, a 9 px/14 px
+ * banner, and a 16 px content inset, with no outer margin because the fence seat
+ * around a Markdown fence already spaces it. The viewer copies the host dialog
+ * chrome (fixed layer at z-index 1000, masked backdrop, panel radius and
+ * elevation) from the primitives' Modal.
+ */
+
+.card {
+  position: relative;
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: var(--dsw-radius-lg);
+  color: var(--dsw-alias-label-primary);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--dsw-alias-markdown-code-block-banner);
+  border-top-left-radius: var(--dsw-radius-lg);
+  border-top-right-radius: var(--dsw-radius-lg);
+  font: 11px/18px var(--dsw-font-family);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.zoomLevel {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  flex: none;
+  margin: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.action:disabled:hover {
+  color: inherit;
+  background: none;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.canvas {
+  display: flex;
+  padding: 16px;
+  overflow-x: auto;
+  border-bottom-left-radius: var(--dsw-radius-lg);
+  border-bottom-right-radius: var(--dsw-radius-lg);
+}
+
+/*
+ * Auto margins centre the artwork while it fits and collapse to zero once it
+ * overflows, so both scroll directions stay reachable and nothing jumps.
+ */
+.canvas > svg {
+  display: block;
+  flex: none;
+  margin: auto;
+  max-width: none !important;
+  height: auto;
+}
+
+/*
+ * The card keeps a small diagram at its natural size instead of blowing it up to
+ * the message width; the viewer is there to use the space, bounded so a two-node
+ * diagram cannot fill a wide screen.
+ */
+.canvas > svg {
+  width: min(
+    calc(100% * var(--dsh-mermaid-zoom, 1)),
+    calc(var(--dsh-mermaid-natural, 100%) * var(--dsh-mermaid-zoom, 1))
+  );
+}
+
+/* A zoomed diagram scrolls both ways inside a bounded card. */
+.canvas[data-zoomed='true'] {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.status {
+  font: 11px/18px var(--dsw-font-family);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* Text alternative for the rendered SVG: present for assistive tech, out of flow. */
+.source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+  border: 0;
+}
+
+.error {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: var(--dsw-radius-lg);
+  color: var(--dsw-alias-state-error-primary);
+  font: 11px/18px var(--dsw-font-family);
+}
+
+.errorTitle {
+  margin: 0;
+  font: inherit;
+}
+
+.errorDetail {
+  margin: 6px 0 0;
+  max-height: 200px;
+  overflow: auto;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-code-block);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.viewer {
+  pointer-events: auto;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, var(--dsh-frame-overlay-top, 24px)) 24px;
+}
+
+.viewerMask {
+  position: absolute;
+  inset: var(--dsh-frame-chrome-top, 0px) 0 0;
+  background: var(--dsw-alias-bg-mask-1);
+  backdrop-filter: var(--dsw-mask-blur);
+}
+
+.viewerPanel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--dsw-radius-panel);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+/* The panel clips to its own radius, so its banner strip carries none. */
+.viewerHeader {
+  border-radius: 0;
+}
+
+.viewerBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 16px;
+  overflow: auto;
+  background: var(--dsw-alias-markdown-code-block);
+  cursor: grab;
+}
+
+.viewerBody[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+.viewerBody > svg {
+  display: block;
+  flex: none;
+  margin: auto;
+  max-width: none !important;
+  height: auto;
+  width: min(
+    calc(100% * var(--dsh-mermaid-zoom, 1)),
+    calc(var(--dsh-mermaid-natural, 100%) * 3 * var(--dsh-mermaid-zoom, 1))
+  );
+}

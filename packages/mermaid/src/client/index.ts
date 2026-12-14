@@ -1,0 +1,823 @@
+/**
+ * Client half of the Mermaid bundle: a fence layer for the Chat Markdown flow.
+ *
+ * `ChatView` sends every fence that names a language to
+ * `conversation.chat.markdown.fence`, keyed by the lowercased language, with the
+ * plain code block as its content. A layer registered under the `mermaid` key
+ * that omits `children` replaces that code block with the rendered diagram, and
+ * renders the code block itself while the message is still streaming or when the
+ * diagram cannot be rendered.
+ *
+ * The same module registers the full-screen viewer in `shell.overlay`, the
+ * frame-wide layer the host uses for its own dialogs.
+ */
+import {
+  Component,
+  Fragment,
+  createElement as h,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type {
+  CSSProperties,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  RefObject,
+} from 'react'
+import type { Context } from '@deepseek-ai/cordis'
+// Type-only imports: they load the host's declarations (and their module
+// augmentation of Context/SlotMap) without ever emitting a module request.
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {
+  HocShare,
+  HostObservable,
+  InjectFace,
+  PropsLocale,
+  PropsRuntime,
+  SlotMap,
+} from '@deepseek-ai/dsh-client-ui-slots'
+import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
+// The class map of the compiled stylesheet; the build also turns this import
+// into the idempotent `<style data-plugin-css>` install the loader claims.
+import styles from './index.module.css'
+import { EN, ZH } from './locales'
+import { readPalette } from './palette'
+
+const NAME = '@local/dsh-mermaid'
+const SLOT = 'conversation.chat.markdown.fence' as const
+const OVERLAY = 'shell.overlay' as const
+const NS = 'dsh-mermaid' as const
+const KEY = 'mermaid' as const
+/** Banner label; a product name, so it is not translated. */
+const LABEL = 'Mermaid'
+/**
+ * Viewing scales relative to the fitted width: `100` is the fitted diagram, and
+ * larger steps zoom the vector artwork in place while the surface scrolls.
+ */
+const ZOOM_STEPS = [100, 125, 150, 200, 300] as const
+
+/** One step's scale percentage. */
+type ZoomStep = (typeof ZOOM_STEPS)[number]
+/** Translate seat of this plugin's namespace. */
+type Translate = FenceLayerProps['t']
+/** Scroll direction of one zoom step. */
+type ZoomDirection = 1 | -1
+
+/** The inject face this bundle hands its fence layer. */
+interface ThemeInjected {
+  hooks: { theme: HostObservable<ThemeSnapshot> }
+}
+
+/** The inject face this bundle hands its overlay entry. */
+interface ViewerInjected {
+  hooks: { viewer: HostObservable<ViewerValue | null> }
+}
+
+/**
+ * Props the framework composes for the fence layer: owner values (`lang`,
+ * `code`, `streaming`, `meta`), the wrapped code block, the typed `t` seat, and
+ * the bound `useTheme` hook from the inject face above.
+ */
+type FenceLayerProps = PropsRuntime<typeof SLOT>
+  & HocShare<SlotMap[typeof SLOT]>
+  & PropsLocale<typeof NS>
+  & InjectFace<ThemeInjected>
+
+/** Props composed for the `shell.overlay` entry. */
+type ViewerProps = PropsRuntime<typeof OVERLAY>
+  & PropsLocale<typeof NS>
+  & InjectFace<ViewerInjected>
+
+/** Monotonic source of unique Mermaid render ids within this page. */
+let renderSequence = 0
+
+
+/** The lazy renderer chunk's exports, as the chunk module declares them. */
+interface RendererChunk {
+  /**
+   * Render one fence to SVG markup.
+   * @param request - the fence, its render id, and the palette.
+   * @returns the SVG markup.
+   */
+  render(request: {
+    id: string
+    code: string
+    variables: Readonly<Record<string, string | boolean>>
+  }): Promise<string>
+}
+
+/** The lazy renderer chunk, once it has loaded successfully. */
+let rendererRequest: Promise<RendererChunk> | undefined
+
+/**
+ * Load the Mermaid chunk at most once per page, and retry after a failed load.
+ * @returns the chunk's exports.
+ */
+function loadRenderer(): Promise<RendererChunk> {
+  if (rendererRequest === undefined) {
+    rendererRequest = (require.async('./client.mermaid.js') as Promise<RendererChunk>).catch((error: unknown) => {
+      rendererRequest = undefined
+      throw error
+    })
+  }
+  return rendererRequest
+}
+
+/**
+ * Copy one fence body.
+ * @param text - the fence source.
+ * @returns whether the clipboard accepted it.
+ */
+async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator.clipboard?.writeText !== 'function') return false
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Trim, unbrand, and bound one render failure so it can be shown as text.
+ * @param error - whatever the render rejected with.
+ * @returns the display text.
+ */
+function describe(error: unknown): string {
+  const text = (error instanceof Error ? error.message : String(error)).trim()
+  const message = text.startsWith('Error: ') ? text.slice('Error: '.length) : text
+  return message.length > 2000 ? `${message.slice(0, 2000)}…` : message
+}
+
+/**
+ * The diagram's natural width in CSS pixels, which is the width Mermaid itself
+ * caps the SVG at. Reading it lets a scale multiply either the fitted width or
+ * this natural width, whichever is smaller, so a small diagram is never blown up
+ * to fill the surface and a wide one still zooms past its own size.
+ * @param svg - rendered SVG markup.
+ * @returns the natural width, or null when the markup names none.
+ */
+function intrinsicWidth(svg: string): number | null {
+  const inline = /max-width:\s*([\d.]+)px/.exec(svg)
+  if (inline !== null && inline[1] !== undefined) return Number(inline[1])
+  const viewBox = /viewBox="([^"]+)"/.exec(svg)
+  if (viewBox === null || viewBox[1] === undefined) return null
+  const parts = viewBox[1].trim().split(/[\s,]+/).map(Number)
+  const width = parts[2]
+  return parts.length === 4 && width !== undefined && Number.isFinite(width) && width > 0 ? width : null
+}
+
+/**
+ * Scale variables shared by the in-card canvas and the full-screen viewer.
+ * @param zoom - current scale percentage.
+ * @param natural - the diagram's natural width, when known.
+ * @returns the inline style carrying both custom properties.
+ */
+function zoomStyle(zoom: ZoomStep, natural: number | null): CSSProperties {
+  const style: Record<string, string | number> = { '--dsh-mermaid-zoom': zoom / ZOOM_STEPS[0] }
+  if (natural !== null) style['--dsh-mermaid-natural'] = `${natural}px`
+  // Custom properties are not part of CSSProperties; the cast keeps the object
+  // shape checked while React still forwards `--*` keys.
+  return style as CSSProperties
+}
+
+/**
+ * Expose the host theme as a render-time source, so a palette switch re-renders
+ * every mounted diagram with the new colors.
+ * @param ctx - the client plugin context.
+ * @returns the observable theme snapshot.
+ */
+function createThemeSource(ctx: Context): HostObservable<ThemeSnapshot> {
+  const listeners = new Set<() => void>()
+  ctx.effect(
+    () => ctx.on('theme/change', () => { for (const listener of [...listeners]) listener() }),
+    'dsh-mermaid: theme listener',
+  )
+  return {
+    getSnapshot: () => ctx.theme.getTheme(),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  } satisfies HostObservable<ThemeSnapshot>
+}
+
+/** One expanded diagram: the fence that owns it and the markup it rendered. */
+interface ViewerValue {
+  /** Render id of the owning fence card. */
+  readonly owner: string
+  /** The SVG markup to show. */
+  readonly svg: string
+}
+
+/**
+ * The expanded diagram: `null` while closed, otherwise the owner (one fence
+ * card) and the markup that fence last rendered. Keeping the owner lets a
+ * palette switch refresh the open viewer instead of freezing it.
+ */
+let viewerValue: ViewerValue | null = null
+const viewerListeners = new Set<() => void>()
+
+/**
+ * Publish one viewer value to the overlay entry.
+ * @param next - the new value (or `null` to close).
+ */
+function setViewer(next: ViewerValue | null): void {
+  viewerValue = next
+  for (const listener of [...viewerListeners]) listener()
+}
+
+/**
+ * Open the full-screen viewer over one fence's markup.
+ * @param owner - the owning fence's render id.
+ * @param svg - the markup to show.
+ */
+function openViewer(owner: string, svg: string): void {
+  setViewer({ owner, svg })
+}
+
+/** Close the full-screen viewer. */
+function closeViewer(): void {
+  if (viewerValue !== null) setViewer(null)
+}
+
+/**
+ * Keep an open viewer in step with its owner's re-render.
+ * @param owner - the owning fence's render id.
+ * @param svg - the markup that fence just rendered.
+ */
+function syncViewer(owner: string, svg: string): void {
+  if (viewerValue === null || viewerValue.owner !== owner || viewerValue.svg === svg) return
+  setViewer({ owner, svg })
+}
+
+/** Observable value of the expanded diagram, read by the overlay entry. */
+const viewerSource: HostObservable<ViewerValue | null> = {
+  getSnapshot: () => viewerValue,
+  subscribe: (listener: () => void) => {
+    viewerListeners.add(listener)
+    return () => { viewerListeners.delete(listener) }
+  },
+}
+
+/**
+ * Fallback for a host whose renderer ignores this entry's inject face: no
+ * palette-change re-render, rather than a crash. A registration's inject face is
+ * stable for its lifetime, so this never changes hook order under a layer.
+ */
+const noThemeHook = (() => 0) as unknown as FenceLayerProps['useTheme']
+
+/** Viewing scale state shared by the in-card canvas and the full-screen viewer. */
+function useZoom(): { zoom: ZoomStep; step: (direction: ZoomDirection) => void; reset: () => void } {
+  const [zoom, setZoom] = useState<ZoomStep>(ZOOM_STEPS[0])
+  const step = useCallback((direction: ZoomDirection) => {
+    setZoom((current) => {
+      const index = ZOOM_STEPS.indexOf(current) + direction
+      return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))] ?? ZOOM_STEPS[0]
+    })
+  }, [])
+  const reset = useCallback(() => { setZoom(ZOOM_STEPS[0]) }, [])
+  return { zoom, step, reset }
+}
+
+/**
+ * Zoom one scroll surface with Ctrl/Cmd + wheel. A plain wheel is left alone, so
+ * the conversation still scrolls under the pointer; the listener is attached
+ * natively because React's own wheel handler is passive and cannot prevent the
+ * browser's page zoom.
+ * @param ref - the scroll surface.
+ * @param step - zoom step callback.
+ * @param active - whether the surface is currently rendered.
+ */
+function useWheelZoom<E extends HTMLElement>(
+  ref: RefObject<E | null>,
+  step: (direction: ZoomDirection) => void,
+  active: boolean,
+): void {
+  useEffect(() => {
+    const element = ref.current
+    if (!active || element === null) return undefined
+    const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      step(event.deltaY < 0 ? 1 : -1)
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => { element.removeEventListener('wheel', onWheel) }
+  }, [ref, step, active])
+}
+
+/**
+ * Viewing scale state shared by the in-card canvas and the full-screen viewer,
+ * with the scroll position centred on the same point across a scale change.
+ *
+ * Without that, growing the artwork pushes the previously centred content to the
+ * top-left corner; here the middle stays under the reader. A reset leaves the
+ * surface at its fitted size with no scroll.
+ * @param ref - the scroll surface that shows the diagram.
+ * @returns the current scale, a centred step, and a reset.
+ */
+function useCenteredZoom<E extends HTMLElement>(ref: RefObject<E | null>): {
+  zoom: ZoomStep
+  step: (direction: ZoomDirection) => void
+  reset: () => void
+} {
+  const { zoom, step, reset } = useZoom()
+  const pending = useRef<{ x: number; y: number } | null>(null)
+
+  const centre = useCallback(() => {
+    const element = ref.current
+    if (element === null || element.scrollWidth === 0 || element.scrollHeight === 0) return
+    pending.current = {
+      x: (element.scrollLeft + element.clientWidth / 2) / element.scrollWidth,
+      y: (element.scrollTop + element.clientHeight / 2) / element.scrollHeight,
+    }
+  }, [ref])
+
+  const stepCentered = useCallback((direction: ZoomDirection) => {
+    centre()
+    step(direction)
+  }, [centre, step])
+
+  const resetCentered = useCallback(() => {
+    pending.current = null
+    reset()
+  }, [reset])
+
+  useLayoutEffect(() => {
+    const point = pending.current
+    const element = ref.current
+    if (point === null || element === null) return
+    pending.current = null
+    element.scrollLeft = point.x * element.scrollWidth - element.clientWidth / 2
+    element.scrollTop = point.y * element.scrollHeight - element.clientHeight / 2
+  }, [zoom, ref])
+
+  return { zoom, step: stepCentered, reset: resetCentered }
+}
+
+/**
+ * The fence layer: diagrams once a fence settles, the code block before that.
+ *
+ * A thin safety boundary sits outside the hooks so a crash in the layer — a host
+ * contract change, an unavailable service — shows its reason in the fence
+ * instead of degrading to a silent plain code block.
+ * @param props - the fence, the wrapped content, the locale seat, and the theme hook.
+ * @returns the rendered diagram or the untouched code block.
+ */
+function MermaidFenceLayer(props: FenceLayerProps): ReactNode {
+  return h(
+    FenceSafety,
+    { source: props.children ?? null, translate: props.t },
+    h(MermaidFenceBody, props),
+  )
+}
+
+/** Props of the safety boundary. */
+interface FenceSafetyProps {
+  /** The code block the fence owns, shown under a crash report. */
+  readonly source: ReactNode
+  /** Translate seat of this plugin's namespace. */
+  readonly translate: Translate
+  /** The layer body, supplied as the element's child. */
+  readonly children?: ReactNode
+}
+
+/** State of the safety boundary. */
+interface FenceSafetyState {
+  /** The crash text, or null while the layer renders normally. */
+  readonly error: string | null
+}
+
+/**
+ * Render the layer, and report a crash in place instead of vanishing into the
+ * slot's own fallback: the reader still gets the source, plus what went wrong.
+ */
+class FenceSafety extends Component<FenceSafetyProps, FenceSafetyState> {
+  override state: FenceSafetyState = { error: null }
+
+  /**
+   * Turn a descendant crash into boundary state.
+   * @param error - whatever the layer threw.
+   * @returns the next state.
+   */
+  static getDerivedStateFromError(error: unknown): FenceSafetyState {
+    return { error: describe(error) }
+  }
+
+  override render(): ReactNode {
+    const { error } = this.state
+    if (error === null) return this.props.children
+    const note = h(
+      'div',
+      { className: styles.error, role: 'note' },
+      h('p', { className: styles.errorTitle }, this.props.translate('crashed')),
+      h('pre', { className: styles.errorDetail }, error),
+    )
+    if (this.props.source === null) return note
+    return h(Fragment, null, note, this.props.source)
+  }
+}
+
+/**
+ * The layer body: hooks and the settled-or-streaming decision.
+ * @param props - the fence, the wrapped content, the locale seat, and the theme hook.
+ * @returns the diagram card or the code block.
+ */
+function MermaidFenceBody(props: FenceLayerProps): ReactNode {
+  const { code, streaming, children, t, useTheme } = props
+  const subscribeToTheme = useTheme ?? noThemeHook
+  const revision = subscribeToTheme((snapshot: ThemeSnapshot) => snapshot.revision)
+  const source = children ?? null
+  const text = typeof code === 'string' ? code : ''
+  if (streaming || text.trim() === '') return source
+  return h(Diagram, { code: text, revision, translate: t, source })
+}
+
+/** What one fence's render produced, as the card holds it. */
+interface RenderState {
+  /** Last successful SVG markup, which stays visible across theme revisions. */
+  readonly svg: string | null
+  /** The diagram's natural width in CSS pixels, when the markup named one. */
+  readonly natural: number | null
+  /** Whether the last render failed with no SVG to show. */
+  readonly failed: boolean
+  /** The parser's message for that failure. */
+  readonly message: string
+}
+
+/** Copy control feedback. */
+type CopyState = 'copied' | 'failed' | null
+
+/** Props of one rendered diagram card. */
+interface DiagramProps {
+  /** The fence body to render. */
+  readonly code: string
+  /** Theme revision; a change re-renders the diagram in the new palette. */
+  readonly revision: number
+  /** Translate seat of this plugin's namespace. */
+  readonly translate: Translate
+  /** The code block to show while a render fails. */
+  readonly source: ReactNode
+}
+
+/**
+ * One rendered diagram with its banner, copy and zoom controls, and text
+ * alternative.
+ * @param props - the fence body, the theme revision, the translate seat, and the
+ * code block to show after a failure.
+ * @returns the card, or the source with an error line.
+ */
+function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode {
+  // The last successful SVG stays mounted across theme revisions, so a palette
+  // switch recolors in place instead of falling back to the source.
+  const [state, setState] = useState<RenderState>({ svg: null, natural: null, failed: false, message: '' })
+  const [copyState, setCopyState] = useState<CopyState>(null)
+  const copyTimer = useRef<number>(0)
+  const canvas = useRef<HTMLDivElement | null>(null)
+  const { zoom, step, reset } = useCenteredZoom(canvas)
+  const renderId = useMemo(() => `dsh-mermaid-${++renderSequence}`, [])
+
+  useEffect(() => {
+    let cancelled = false
+    const palette = readPalette()
+    loadRenderer()
+      .then(module => module.render({ id: renderId, code, variables: palette.variables }))
+      .then((svg) => {
+        if (cancelled) return
+        setState({ svg, natural: intrinsicWidth(svg), failed: false, message: '' })
+        syncViewer(renderId, svg)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setState(previous => previous.svg === null
+          ? { svg: null, natural: null, failed: true, message: describe(error) }
+          : previous)
+      })
+    return () => {
+      cancelled = true
+      // A cancelled or failed render can leave Mermaid's measuring node behind.
+      document.getElementById(`d${renderId}`)?.remove()
+    }
+  }, [code, revision, renderId])
+
+  // An expanded card cannot outlive its own fence: closing it with the row.
+  useEffect(() => () => {
+    if (viewerValue !== null && viewerValue.owner === renderId) closeViewer()
+  }, [renderId])
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+
+  useWheelZoom(canvas, step, state.svg !== null)
+
+  const onCopy = useCallback(() => {
+    void copyText(code).then((ok) => {
+      setCopyState(ok ? 'copied' : 'failed')
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => { setCopyState(null) }, ok ? 1500 : 2500)
+    })
+  }, [code])
+
+  const onExpand = useCallback(() => {
+    if (state.svg !== null) openViewer(renderId, state.svg)
+  }, [renderId, state.svg])
+
+  if (state.failed) {
+    const error = h(
+      'div',
+      { className: styles.error, role: 'note' },
+      h('p', { className: styles.errorTitle }, translate('failed')),
+      state.message === '' ? null : h('pre', { className: styles.errorDetail }, state.message),
+    )
+    if (source === null) return error
+    // The reason reads first, then the source it refers to.
+    return h(Fragment, null, error, source)
+  }
+
+  const ready = state.svg !== null
+  const body = ready
+    ? h('div', {
+      ref: canvas,
+      className: styles.canvas,
+      role: 'group',
+      'aria-label': translate('diagram'),
+      'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+      style: zoomStyle(zoom, state.natural),
+      dangerouslySetInnerHTML: { __html: state.svg },
+    })
+    : h('div', { className: `${styles.canvas} ${styles.status}` }, translate('rendering'))
+  return h(
+    'div',
+    { className: styles.card },
+    h(
+      'div',
+      { className: styles.banner },
+      h('span', { className: styles.label }, LABEL),
+      h(
+        'span',
+        { className: styles.actions },
+        ready ? zoomControls(translate, zoom, step, reset) : null,
+        ready
+          ? h('button', {
+            type: 'button',
+            className: styles.action,
+            onClick: onExpand,
+            'aria-label': translate('expand'),
+          }, translate('expand'))
+          : null,
+        h(
+          'button',
+          { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
+          translate(copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
+        ),
+      ),
+    ),
+    body,
+    // Text alternative: the rendered SVG carries no accessible name of its own.
+    h('pre', { className: styles.source }, code),
+  )
+}
+
+/**
+ * The shared zoom group: step buttons, the current scale, and a reset once the
+ * diagram is enlarged.
+ * @param translate - locale seat.
+ * @param zoom - current scale percentage.
+ * @param step - zoom step callback.
+ * @param reset - back to the fitted scale.
+ * @returns the group element.
+ */
+function zoomControls(
+  translate: Translate,
+  zoom: ZoomStep,
+  step: (direction: ZoomDirection) => void,
+  reset: () => void,
+): ReactNode {
+  return h(
+    'span',
+    { className: styles.zoom, title: translate('zoomHint') },
+    h('button', {
+      type: 'button',
+      className: styles.action,
+      onClick: () => { step(-1) },
+      disabled: zoom === ZOOM_STEPS[0],
+      'aria-label': translate('zoomOut'),
+    }, '−'),
+    h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${zoom}%`),
+    h('button', {
+      type: 'button',
+      className: styles.action,
+      onClick: () => { step(1) },
+      disabled: zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1],
+      'aria-label': translate('zoomIn'),
+    }, '+'),
+    zoom === ZOOM_STEPS[0]
+      ? null
+      : h('button', {
+        type: 'button',
+        className: styles.action,
+        onClick: reset,
+        'aria-label': translate('fit'),
+      }, translate('fit')),
+  )
+}
+
+/**
+ * The `shell.overlay` entry: nothing unless one fence asked for the full-screen
+ * viewer, then one dialog for that fence's markup.
+ * @param props - the expanded-diagram hook and the locale seat.
+ * @returns the dialog, or null while closed.
+ */
+function MermaidViewer({ useViewer, t }: ViewerProps): ReactNode {
+  const viewer = useViewer((value: ViewerValue | null) => value)
+  if (viewer === null) return null
+  return h(ViewerDialog, { svg: viewer.svg, translate: t })
+}
+
+/** Props of the full-screen dialog itself. */
+interface ViewerDialogProps {
+  /** The markup to show. */
+  readonly svg: string
+  /** Translate seat of this plugin's namespace. */
+  readonly translate: Translate
+}
+
+/** One drag in progress, in client coordinates plus the scroll origin. */
+interface DragOrigin {
+  readonly x: number
+  readonly y: number
+  readonly left: number
+  readonly top: number
+}
+
+/**
+ * The full-screen viewer: host dialog chrome, zoom controls, wheel zoom, drag to
+ * pan, and Escape to close.
+ * @param props - the markup to show and the translate seat.
+ * @returns the overlay layer.
+ */
+function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
+  const [dragging, setDragging] = useState(false)
+  const natural = useMemo(() => intrinsicWidth(svg), [svg])
+  const body = useRef<HTMLDivElement | null>(null)
+  const panel = useRef<HTMLDivElement | null>(null)
+  const closeButton = useRef<HTMLButtonElement | null>(null)
+  const drag = useRef<DragOrigin | null>(null)
+  const opener = useRef<Element | null>(null)
+  const { zoom, step, reset } = useCenteredZoom(body)
+
+  useWheelZoom(body, step, true)
+
+  useEffect(() => {
+    opener.current = document.activeElement
+    closeButton.current?.focus()
+    return () => {
+      const element = opener.current
+      if (element instanceof HTMLElement) element.focus()
+    }
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeViewer()
+        return
+      }
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault()
+        step(1)
+        return
+      }
+      if (event.key === '-') {
+        event.preventDefault()
+        step(-1)
+        return
+      }
+      if (event.key === '0') {
+        event.preventDefault()
+        reset()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const root = panel.current
+      if (root === null) return
+      const focusable = [...root.querySelectorAll<HTMLButtonElement>('button:not([disabled])')]
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (first === undefined || last === undefined) return
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => { document.removeEventListener('keydown', onKeyDown, true) }
+  }, [step, reset])
+
+  // Drag to pan with a mouse; touch and trackpads keep their native scrolling.
+  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return
+    const element = body.current
+    if (element === null) return
+    drag.current = { x: event.clientX, y: event.clientY, left: element.scrollLeft, top: element.scrollTop }
+    element.setPointerCapture(event.pointerId)
+    setDragging(true)
+  }, [])
+
+  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const started = drag.current
+    const element = body.current
+    if (started === null || element === null) return
+    element.scrollLeft = started.left - (event.clientX - started.x)
+    element.scrollTop = started.top - (event.clientY - started.y)
+  }, [])
+
+  const endDrag = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current === null) return
+    drag.current = null
+    setDragging(false)
+    body.current?.releasePointerCapture(event.pointerId)
+  }, [])
+
+  const stopInsidePanel = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    event.stopPropagation()
+  }, [])
+
+  return h(
+    'div',
+    { className: styles.viewer, role: 'dialog', 'aria-modal': 'true', 'aria-label': translate('diagram') },
+    h('div', { className: styles.viewerMask, onClick: closeViewer, 'aria-hidden': 'true' }),
+    h(
+      'div',
+      { className: styles.viewerPanel, ref: panel, onClick: stopInsidePanel },
+      h(
+        'div',
+        { className: `${styles.banner} ${styles.viewerHeader}` },
+        h('span', { className: styles.label }, LABEL),
+        h(
+          'span',
+          { className: styles.actions },
+          zoomControls(translate, zoom, step, reset),
+          h('button', {
+            type: 'button',
+            className: styles.action,
+            onClick: closeViewer,
+            'aria-label': translate('close'),
+            ref: closeButton,
+          }, '×'),
+        ),
+      ),
+      h('div', {
+        ref: body,
+        className: styles.viewerBody,
+        'data-dragging': dragging ? 'true' : 'false',
+        'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+        style: zoomStyle(zoom, natural),
+        onPointerDown,
+        onPointerMove,
+        onPointerUp: endDrag,
+        onPointerCancel: endDrag,
+        dangerouslySetInnerHTML: { __html: svg },
+      }),
+    ),
+  )
+}
+
+/** Services this bundle waits for before it applies. */
+export const inject: string[] = ['slots', 'locale', 'theme']
+
+/**
+ * Register the fence layer and the full-screen viewer.
+ * @param ctx - the client plugin context.
+ */
+export function apply(ctx: Context): void {
+  const themeSource = createThemeSource(ctx)
+  ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'dsh-mermaid: locale')
+  ctx.slots.inject(SLOT, () => ctx.slots.register({
+    name: SLOT,
+    id: `${NAME}/fence-layer`,
+    key: KEY,
+    locale: NS,
+    inject: () => ({ hooks: { theme: themeSource } }),
+  }, MermaidFenceLayer))
+  ctx.slots.inject(OVERLAY, () => ctx.slots.register({
+    name: OVERLAY,
+    id: `${NAME}/viewer`,
+    locale: NS,
+    inject: () => ({ hooks: { viewer: viewerSource } }),
+  }, MermaidViewer))
+}
