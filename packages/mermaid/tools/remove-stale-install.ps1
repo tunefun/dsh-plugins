@@ -1,4 +1,4 @@
-# Removes a stale @local/dsh-mermaid entry from a DSH profile before an archive install.
+# Removes a stale @tunefun/dsh-mermaid entry from a DSH profile before an archive install.
 #
 # Why this exists: installing the plugin from a directory links the checkout into
 # the profile (a Windows junction). Replacing that link with a `.tar.gz` archive
@@ -22,7 +22,7 @@
 param(
   [string]$Profile = 'desktop',
   [string]$DshHome = $(Join-Path $env:USERPROFILE '.dsh'),
-  [string]$Package = '@local/dsh-mermaid',
+  [string]$Package = '@tunefun/dsh-mermaid',
   [switch]$Force
 )
 

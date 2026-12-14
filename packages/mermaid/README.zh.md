@@ -129,8 +129,8 @@ pnpm run build
 ```js
 if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']') === null) {
   const tag = document.createElement('style')
-  tag.setAttribute('data-plugin', '@local/dsh-mermaid')
-  tag.setAttribute('data-plugin-css', '@local/dsh-mermaid/index.module.css')
+  tag.setAttribute('data-plugin', '@tunefun/dsh-mermaid')
+  tag.setAttribute('data-plugin-css', '@tunefun/dsh-mermaid/index.module.css')
   tag.textContent = css
   document.head.appendChild(tag)
 }
@@ -172,9 +172,9 @@ tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远�
 链接——Windows 在跨卷或缺少符号链接权限时就会拒绝：
 
 ```text
-[ERR_PNPM_EPERM] [importPackage ...\node_modules\@local\dsh-mermaid]
+[ERR_PNPM_EPERM] [importPackage ...\node_modules\@tunefun\dsh-mermaid]
   EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
-  -> '...\node_modules\@local\dsh-mermaid_tmp_...\node_modules\esbuild'
+  -> '...\node_modules\@tunefun\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
 "本仓库目录存在"本身就是症状的一部分：目录一旦被删掉，残留链接变成悬空，pnpm 会静默
@@ -189,7 +189,7 @@ tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远�
 
    脚本只解开 junction、绝不跟随它，因此本仓库的文件一个都不会少。没有 PowerShell 时
    等价命令是
-   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@local\dsh-mermaid"`；
+   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@tunefun\dsh-mermaid"`；
    如果 `rmdir` 回答"目录不是空的"，说明那是一条拷贝安装而不是链接，用 `-Force` 重跑
    脚本即可。
 3. 重新安装归档，并硬刷新页面。

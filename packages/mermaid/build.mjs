@@ -22,7 +22,7 @@ import { build } from 'esbuild'
 import { transform } from 'lightningcss'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const PACKAGE = '@local/dsh-mermaid'
+const PACKAGE = '@tunefun/dsh-mermaid'
 const CHUNK = 'client.mermaid.js'
 
 /** Module-table requests answered by the shell's platform seed. */

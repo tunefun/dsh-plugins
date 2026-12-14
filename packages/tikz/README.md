@@ -74,7 +74,7 @@ pnpm run build                   # writes lib/index.js, lib/tikz-worker.js, lib/
 pnpm pack --pack-destination dist
 ```
 
-Then install `dist/local-tikz-diagrams-<version>.tgz` from **Plugins** (or with
+Then install `dist/tunefun-dsh-tikz-<version>.tgz` from **Plugins** (or with
 `plugin_manager install_bundle`) and reload the page. Bump `version` for every release that
 must go live without restarting the app.
 

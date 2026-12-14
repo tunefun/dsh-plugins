@@ -50,7 +50,7 @@ const exports = registration.factory((specifier) => {
   throw new Error(`smoke: unexpected module request ${specifier}`)
 })
 console.log(`factory ok: exports ${Object.keys(exports).join(', ')}`)
-const expectedSelector = 'style[data-plugin-css="@local/dsh-mermaid/index.module.css"]'
+const expectedSelector = 'style[data-plugin-css="@tunefun/dsh-mermaid/index.module.css"]'
 if (queries.length !== 1 || queries[0] !== expectedSelector) {
   throw new Error(`smoke: style guard used ${JSON.stringify(queries)} instead of ${expectedSelector}`)
 }

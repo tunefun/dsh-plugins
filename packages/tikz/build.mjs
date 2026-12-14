@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const PACKAGE = '@local/tikz-diagrams'
+const PACKAGE = '@tunefun/dsh-tikz'
 
 /** Runtime dependencies the profile resolves, never this bundle. */
 const HOST_EXTERNAL = ['node-tikzjax']

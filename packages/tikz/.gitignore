@@ -5,7 +5,7 @@ node_modules/
 lib/
 
 # Packed releases: `pnpm pack --pack-destination dist` regenerates them, and the
-# profile installs from dist/local-tikz-diagrams-<version>.tgz, not from the repo.
+# profile installs from dist/tunefun-dsh-tikz-<version>.tgz, not from the repo.
 dist/
 
 # Local scratch (probe documents and their TeX output)

@@ -62,7 +62,7 @@ pnpm run build                   # 产出 lib/index.js、lib/tikz-worker.js、li
 pnpm pack --pack-destination dist
 ```
 
-然后在 **Plugins** 里安装 `dist/local-tikz-diagrams-<版本>.tgz`（或用
+然后在 **Plugins** 里安装 `dist/tunefun-dsh-tikz-<版本>.tgz`（或用
 `plugin_manager install_bundle`），再刷新页面。想让某个版本不重启 app 就生效，就要升
 `version`。
 

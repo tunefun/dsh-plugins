@@ -23,18 +23,32 @@ cd packages/tikz    && pnpm install && pnpm run build
 
 ## 装进 DSH 配置
 
-把配置指向打包好的 tarball，并把 bundle 注册进去：
+先打包，再让配置指向 tarball：
+
+```bash
+cd packages/mermaid && pnpm run pack   # 生成 dist/tunefun-dsh-mermaid-<version>.tgz
+```
 
 ```jsonc
 // ~/.dsh/profiles/<name>/package.json
 {
   "dependencies": {
-    "@local/dsh-mermaid": "file:<绝对路径>/packages/mermaid/dist/<tarball>.tgz"
+    "@tunefun/dsh-mermaid": "file:<绝对路径>/packages/mermaid/dist/tunefun-dsh-mermaid-0.3.7.tgz"
   },
   "dsh": {
-    "profile": { "bundles": ["@local/dsh-mermaid"] }
+    "profile": { "bundles": ["@tunefun/dsh-mermaid"] }
   }
 }
+```
+
+每次 release 两个包都会挂在同一个 release 里，所以这里也可以指向 GitHub Release：带版本号的
+URL 可复现，`latest` 跟随最新 release 但不锁定版本：
+
+```jsonc
+// 锁定版本
+"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/download/<tag>/tunefun-dsh-mermaid-0.3.7.tgz"
+// 跟随最新 release（稳定资产名）
+"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
 ## 历史

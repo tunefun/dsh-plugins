@@ -52,7 +52,7 @@ import styles from './index.module.css'
 import { EN, ZH } from './locales'
 import { readPalette } from './palette'
 
-const NAME = '@local/dsh-mermaid'
+const NAME = '@tunefun/dsh-mermaid'
 const SLOT = 'conversation.chat.markdown.fence' as const
 const OVERLAY = 'shell.overlay' as const
 const NS = 'dsh-mermaid' as const

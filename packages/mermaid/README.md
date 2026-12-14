@@ -161,8 +161,8 @@ Each compiled sheet becomes two things in the artifact:
 ```js
 if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']') === null) {
   const tag = document.createElement('style')
-  tag.setAttribute('data-plugin', '@local/dsh-mermaid')
-  tag.setAttribute('data-plugin-css', '@local/dsh-mermaid/index.module.css')
+  tag.setAttribute('data-plugin', '@tunefun/dsh-mermaid')
+  tag.setAttribute('data-plugin-css', '@tunefun/dsh-mermaid/index.module.css')
   tag.textContent = css
   document.head.appendChild(tag)
 }
@@ -212,9 +212,9 @@ checkout's own `node_modules` inside it, and recreates those entries as symlinks
 — which Windows refuses across volumes or without the symlink privilege:
 
 ```text
-[ERR_PNPM_EPERM] [importPackage ...\node_modules\@local\dsh-mermaid]
+[ERR_PNPM_EPERM] [importPackage ...\node_modules\@tunefun\dsh-mermaid]
   EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
-  -> '...\node_modules\@local\dsh-mermaid_tmp_...\node_modules\esbuild'
+  -> '...\node_modules\@tunefun\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
 The checkout existing on disk is part of the symptom: remove it and the dangling
@@ -229,7 +229,7 @@ link is replaced silently instead of imported. Fix it in three steps:
 
    The script unlinks a junction without following it, so the checkout keeps
    every file. Without PowerShell, the equivalent one-liner is
-   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@local\dsh-mermaid"`;
+   `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\desktop\node_modules\@tunefun\dsh-mermaid"`;
    if `rmdir` answers "directory is not empty", that entry is a copied install
    rather than a link — rerun the script with `-Force`.
 3. Install the archive again and hard-reload the page.

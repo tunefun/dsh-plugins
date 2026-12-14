@@ -129,7 +129,9 @@ const gz = gzipSync(archive, { level: 9 })
 
 const outDir = join(root, 'dist')
 mkdirSync(outDir, { recursive: true })
-const outFile = join(outDir, `dsh-mermaid-${manifest.version}.tar.gz`)
+/** `<scope>-<name>-<version>.tgz`, the same shape `pnpm pack` produces. */
+const archiveName = `${manifest.name.replace(/^@/, '').replace('/', '-')}-${manifest.version}.tgz`
+const outFile = join(outDir, archiveName)
 writeFileSync(outFile, gz)
 
 console.log(`packed ${files.length} files -> ${relative(root, outFile)} (${gz.length} bytes)`)

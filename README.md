@@ -26,18 +26,32 @@ tarball under `dist/`.
 
 ## Install into a DSH profile
 
-Point the profile at the packed tarball and register the bundle:
+Build a tarball and point the profile at it:
+
+```bash
+cd packages/mermaid && pnpm run pack   # writes dist/tunefun-dsh-mermaid-<version>.tgz
+```
 
 ```jsonc
 // ~/.dsh/profiles/<name>/package.json
 {
   "dependencies": {
-    "@local/dsh-mermaid": "file:<abs path>/packages/mermaid/dist/<tarball>.tgz"
+    "@tunefun/dsh-mermaid": "file:<abs path>/packages/mermaid/dist/tunefun-dsh-mermaid-0.3.7.tgz"
   },
   "dsh": {
-    "profile": { "bundles": ["@local/dsh-mermaid"] }
+    "profile": { "bundles": ["@tunefun/dsh-mermaid"] }
   }
 }
+```
+
+Each release carries both packages, so the same line can point at a GitHub Release instead —
+a versioned URL is reproducible, `latest` follows the newest release but is not pinned:
+
+```jsonc
+// pinned
+"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/download/<tag>/tunefun-dsh-mermaid-0.3.7.tgz"
+// newest release (stable asset name)
+"@tunefun/dsh-mermaid": "https://github.com/tunefun/dsh-plugins/releases/latest/download/tunefun-dsh-mermaid.tgz"
 ```
 
 ## History

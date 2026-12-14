@@ -340,8 +340,8 @@ function zoomStyle(zoom: number, natural: number | null): CSSProperties {
  */
 function installStyles(): () => void {
   const element = document.createElement('style')
-  element.setAttribute('data-plugin', '@local/tikz-diagrams')
-  element.setAttribute('data-plugin-css', '@local/tikz-diagrams')
+  element.setAttribute('data-plugin', '@tunefun/dsh-tikz')
+  element.setAttribute('data-plugin-css', '@tunefun/dsh-tikz')
   element.textContent = __TIKZ_CSS__
   document.head.append(element)
   return () => {
@@ -1067,7 +1067,7 @@ export function apply(ctx: ClientContext): void {
         {
           name: 'conversation.chat.markdown.fence',
           key: 'tikz',
-          id: '@local/tikz-diagrams/fence/tikz',
+          id: '@tunefun/dsh-tikz/fence/tikz',
           locale: NS,
         },
         TikzFence,
@@ -1077,7 +1077,7 @@ export function apply(ctx: ClientContext): void {
       ctx.slots.register(
         {
           name: 'shell.overlay',
-          id: '@local/tikz-diagrams/viewer',
+          id: '@tunefun/dsh-tikz/viewer',
           locale: NS,
           inject: () => ({ hooks: { viewer: viewerSource } }),
         },
@@ -1087,7 +1087,7 @@ export function apply(ctx: ClientContext): void {
     // The bundle's own configuration rides on its Plugins page, keyed by package name.
     ctx.slots.inject('plugins.bundle.config', () =>
       ctx.slots.register(
-        { name: 'plugins.bundle.config', key: '@local/tikz-diagrams', locale: NS },
+        { name: 'plugins.bundle.config', key: '@tunefun/dsh-tikz', locale: NS },
         ConfigPage,
       ),
     )

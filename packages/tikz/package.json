@@ -1,5 +1,5 @@
 {
-  "name": "@local/tikz-diagrams",
+  "name": "@tunefun/dsh-tikz",
   "version": "1.9.11",
   "private": true,
   "description": "Render ```tikz code fences in Chat as SVG diagrams with an embedded TeX engine.",
