@@ -80,7 +80,7 @@ the Markdown editor are untouched.
 
 ### From an archive (recommended)
 
-1. Get `dist/dsh-mermaid-<version>.tar.gz` — run `pnpm run build && pnpm run pack`,
+1. Get `dist/tunefun-dsh-mermaid-<version>.tgz` — run `pnpm run build && pnpm run pack`,
    or take the archive already in `dist/`.
 2. Open **Plugins** in the web GUI, choose **Add plugin**, and paste the archive's
    absolute path. A path ending in `.tar.gz` or `.tgz` is installed as a tarball;
@@ -189,7 +189,7 @@ the Host side.
 
 ## Package
 
-`pnpm run build && pnpm run pack` writes `dist/dsh-mermaid-<version>.tar.gz`: a
+`pnpm run build && pnpm run pack` writes `dist/tunefun-dsh-mermaid-<version>.tgz`: a
 gzipped POSIX tar in the `npm pack` layout (`package/…`) holding exactly the
 manifest's `files` list plus `package.json` — no sources, no `node_modules`, no
 build tooling. Packing is reproducible (sorted entries, zeroed ownership and
@@ -213,7 +213,7 @@ checkout's own `node_modules` inside it, and recreates those entries as symlinks
 
 ```text
 [ERR_PNPM_EPERM] [importPackage ...\node_modules\@tunefun\dsh-mermaid]
-  EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
+  EPERM: operation not permitted, symlink '<checkout>\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
   -> '...\node_modules\@tunefun\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
@@ -250,7 +250,7 @@ link is replaced silently instead of imported. Fix it in three steps:
 | `src/client/globals.d.ts` | The shell's `require.async`, the one ambient the bundle needs. |
 | `tsconfig.json` | Strict, `noEmit` type checking for `src/`. |
 | `build.mjs` | esbuild build that emits `lib/client.js` and `lib/client.mermaid.js`. |
-| `pack.mjs` | Reproducible `tar.gz` packaging for plugin-manager installs. |
+| `pack.mjs` | Reproducible `.tgz` (gzip tar) packaging for plugin-manager installs. |
 | `tools/remove-stale-install.ps1` | Unlinks a leftover directory install so an archive can be installed. |
 | `locale/*.json` | Plugin Manager title, description, and detail document. |
 | `docs/*` · `icon.svg` | Detail-page image and the plugin icon. |

@@ -1,7 +1,7 @@
 # Removes a stale @tunefun/dsh-mermaid entry from a DSH profile before an archive install.
 #
 # Why this exists: installing the plugin from a directory links the checkout into
-# the profile (a Windows junction). Replacing that link with a `.tar.gz` archive
+# the profile (a Windows junction). Replacing that link with a `.tgz` archive
 # makes pnpm import the linked directory as the package; because the checkout
 # carries its own `node_modules`, pnpm has to recreate those entries as symlinks
 # and fails with `ERR_PNPM_EPERM ... symlink` whenever the profile and the
@@ -34,7 +34,7 @@ Write-Host "checking: $target"
 
 if (-not (Test-Path -LiteralPath $target)) {
   Write-Host "nothing to clean: no $Package in this profile's node_modules." -ForegroundColor Green
-  Write-Host "Next: Plugins > Add plugin, and paste the absolute path of dist\dsh-mermaid-<version>.tar.gz."
+  Write-Host "Next: Plugins > Add plugin, and paste the absolute path of dist\tunefun-dsh-mermaid-<version>.tgz."
   exit 0
 }
 
@@ -70,6 +70,6 @@ Write-Host ""
 Write-Host "Next steps:"
 Write-Host "  1. Open DSH > Plugins > Add plugin."
 Write-Host "  2. Paste the absolute path of the archive, for example"
-Write-Host "     D:\path\to\dist\dsh-mermaid-0.3.1.tar.gz"
+Write-Host "     D:\Projects\tools\dsh-plugins\packages\mermaid\dist\tunefun-dsh-mermaid-<version>.tgz"
 Write-Host "  3. Enable the bundle, then hard-reload the page (Ctrl+R)."
 exit 0

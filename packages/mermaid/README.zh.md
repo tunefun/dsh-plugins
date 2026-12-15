@@ -57,7 +57,7 @@ SVG 顶替原来的普通代码块：
 
 ### 用归档安装（推荐）
 
-1. 取得 `dist/dsh-mermaid-<版本>.tar.gz`：执行 `pnpm run build && pnpm run pack`，
+1. 取得 `dist/tunefun-dsh-mermaid-<版本>.tgz`：执行 `pnpm run build && pnpm run pack`，
    或直接取用 `dist/` 里已有的归档。
 2. 在 Web GUI 打开 **Plugins** → **Add plugin**，填入归档的绝对路径。以 `.tar.gz` 或
    `.tgz` 结尾的路径会按 tarball 安装；命令行等价写法是
@@ -153,7 +153,7 @@ if (typeof document !== 'undefined' && document.querySelector('style[data-plugin
 
 ## 打包
 
-`pnpm run build && pnpm run pack` 会写出 `dist/dsh-mermaid-<版本>.tar.gz`：一个
+`pnpm run build && pnpm run pack` 会写出 `dist/tunefun-dsh-mermaid-<版本>.tgz`：一个
 `npm pack` 布局（`package/…`）的 gzip POSIX tar，内容正好是清单 `files` 列表加上
 `package.json`，不含源码、`node_modules` 与构建工具。打包是可复现的（条目排序、属主与
 时间戳归零），同一构建重复打包得到完全相同的字节，命令会打印 SHA-256 供核对。
@@ -173,7 +173,7 @@ tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远�
 
 ```text
 [ERR_PNPM_EPERM] [importPackage ...\node_modules\@tunefun\dsh-mermaid]
-  EPERM: operation not permitted, symlink 'D:\...\deepseek-harness-mermaid-plugin\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
+  EPERM: operation not permitted, symlink '<checkout>\node_modules\.pnpm\esbuild@...\node_modules\esbuild'
   -> '...\node_modules\@tunefun\dsh-mermaid_tmp_...\node_modules\esbuild'
 ```
 
@@ -210,7 +210,7 @@ tarball 安装是**拷贝**而不是链接，所以重新构建本仓库永远�
 | `src/client/globals.d.ts` | 壳注入的 `require.async`，本包唯一需要的外部环境声明。 |
 | `tsconfig.json` | 对 `src/` 的严格 `noEmit` 类型检查。 |
 | `build.mjs` | esbuild 构建脚本，产出 `lib/client.js` 与 `lib/client.mermaid.js`。 |
-| `pack.mjs` | 可复现的 `tar.gz` 打包，用于插件管理器安装。 |
+| `pack.mjs` | 可复现的 `.tgz`（gzip tar）打包，用于插件管理器安装。 |
 | `tools/remove-stale-install.ps1` | 解开残留的目录安装链接，让归档能够安装。 |
 | `locale/*.json` | 插件管理器的标题、描述与详情文档声明。 |
 | `docs/*` · `icon.svg` | 详情页配图与插件图标。 |
