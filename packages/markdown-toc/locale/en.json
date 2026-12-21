@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Markdown TOC",
+    "description": "Jump between sections of long replies in the right sidebar. Reply outline opens once while a reply is streaming if it exceeds 1,000 non-whitespace characters and has at least three visible headings. Click a heading to jump, or scroll to highlight the current section. When browsing history or after closing the tab, use the floating Open outline button on the right edge of Chat. DSH restores the tab with each session’s sidebar layout. Short replies leave open tabs in place. The outline is built locally without extra model calls. Disabling the plugin removes the controls, not your messages. Disable the old personalized outline before enabling this package.",
+    "detail": "docs/DETAIL.md"
+  }
+}

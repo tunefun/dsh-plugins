@@ -6,6 +6,7 @@ name: release
 # Assets per release:
 #   tunefun-dsh-mermaid-<version>.tgz   tunefun-dsh-tikz-<version>.tgz
 #   tunefun-dsh-provider-metadata-<version>.tgz
+#   tunefun-dsh-markdown-toc-<version>.tgz
 #   tunefun-dsh-chatgpt-login-<version>.tgz
 #   SHA256SUMS
 #
@@ -30,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/provider-metadata, packages/chatgpt-login]
+        package: [packages/mermaid, packages/tikz, packages/provider-metadata, packages/markdown-toc, packages/chatgpt-login]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +53,10 @@ jobs:
       - name: Build
         working-directory: ${{ matrix.package }}
         run: pnpm run build
+      - name: Check Markdown TOC
+        if: matrix.package == 'packages/markdown-toc'
+        working-directory: ${{ matrix.package }}
+        run: pnpm run check && pnpm run smoke
       - name: Check ChatGPT Plus login
         if: matrix.package == 'packages/chatgpt-login'
         working-directory: ${{ matrix.package }}

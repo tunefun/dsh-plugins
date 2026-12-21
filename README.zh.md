@@ -11,6 +11,7 @@ DeepSeek Harness 插件合集，放在同一个仓库里维护。
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro |
+| [`packages/markdown-toc`](packages/markdown-toc/README.zh.md) | 在右侧栏显示 Markdown 长回复的可点击目录。仅在模型输出时自动打开，翻阅历史回复时不弹出。 |
 
 每个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
 `README.zh.md` 中文）。
@@ -24,11 +25,14 @@ cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
 cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
+cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` 做类型检查，`pnpm run pack` 生成可安装的 tarball（输出在 `dist/`）。
 
 ## 装进 DSH 配置
+
+使用 [Markdown 自动目录](packages/markdown-toc/README.zh.md#安装) 时，请先停用旧版个性化页面「Markdown 自动目录」，再启用 `@tunefun/dsh-markdown-toc`，以免出现重复入口。
 
 先打包，再让配置指向 tarball：
 
@@ -65,6 +69,7 @@ tag 和版本号，可复现：
 | `tunefun-dsh-tikz-<version>.tgz` | 同上 |
 | `tunefun-dsh-provider-metadata-<version>.tgz` | 同上 |
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | 同上 |
+| `tunefun-dsh-markdown-toc-<version>.tgz` | 同上 |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
 
 ```bash

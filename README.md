@@ -11,6 +11,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models** |
+| [`packages/markdown-toc`](packages/markdown-toc) | Adds a clickable outline for long Markdown replies in the right sidebar. It opens automatically during streaming, not when browsing history. |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
@@ -25,12 +26,17 @@ cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
 cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
+cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` type-checks each package, and `pnpm run pack` produces the installable
 tarball under `dist/`.
 
 ## Install into a DSH profile
+
+For [Markdown TOC](packages/markdown-toc/README.md#install), disable the old personalized
+**Automatic Markdown outline** before enabling `@tunefun/dsh-markdown-toc`. Running both
+adds duplicate controls.
 
 Build a tarball and point the profile at it:
 
@@ -68,6 +74,7 @@ version.
 | `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-provider-metadata-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-markdown-toc-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash
