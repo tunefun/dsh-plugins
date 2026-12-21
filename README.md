@@ -11,7 +11,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models** |
-| [`packages/markdown-toc`](packages/markdown-toc) | Adds a clickable outline for long Markdown replies in the right sidebar. It opens automatically during streaming, not when browsing history. |
+| [`packages/markdown-toc`](packages/markdown-toc) | Adds a clickable outline in the right sidebar. It opens automatically only when a turn finishes in the foreground and you’re reading its qualifying final reply. |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).

@@ -15,20 +15,29 @@ and **at least three visible Markdown headings** (H1–H6). The outline uses the
 headings rendered in Chat, not heading-like lines inside code blocks. It follows
 one reply at a time, without combining headings from different turns.
 
-- **During generation:** The outline opens once when the reply qualifies and
-  updates as more headings appear. Close it and it stays closed for the rest of
-  that reply unless you reopen it.
+- **During generation:** The plugin neither extracts nor displays headings for
+  a reply while it is streaming.
+- **At turn completion:** The outline opens once if the turn finishes in the
+  foreground and you’re reading its qualifying final reply. Intermediate steps,
+  interrupted turns and background completions never trigger it.
 - **Reading history:** Scrolling through completed replies does not open a
   closed outline. Click the floating **Open outline** button halfway down the
   right edge of Chat to open it. The button is hidden while the tab is open.
 - **Switching replies:** An open outline follows the reply in view. For short
   replies the button disappears and the tab shows an empty state without closing.
 - **Switching sessions:** DSH saves and restores the tab as part of its native
-  sidebar layout. The plugin keeps no separate open flag. A weakly keyed stream
-  ID prevents repeated opening during generation without retaining the session.
+  sidebar layout. The plugin keeps no separate open flag. It caches outlines
+  in a `WeakMap` keyed by reply elements so the cache does not keep them alive.
 
 The plugin reads the main conversation locally. It does not change messages,
 request a second model response, or add an outline to exported Markdown.
+
+## Performance and cleanup
+
+- Subscribe to a compact Turn-state signal from the Chat Store, not each output token. Only an observed in-progress Turn becoming completed can check its final reply.
+- `IntersectionObserver` tracks visible replies, so reading-position changes inspect only those candidates rather than querying the whole conversation.
+- Completed replies are cached in a `WeakMap` keyed by their DOM element. Revisiting a reply or reopening the outline reuses that result; short and interrupted replies are cached too.
+- Section tracking stops while the outline is closed. Reply changes, reply removal and plugin unload release observers, listeners, animation frames and references.
 
 ## Install
 

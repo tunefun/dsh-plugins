@@ -4,6 +4,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "preserve",
     "moduleResolution": "bundler",
+    "jsx": "react",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
