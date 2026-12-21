@@ -62,8 +62,13 @@ function cssModules(styles) {
           // The built-in preset's pattern, so hashing matches their artifacts.
           cssModules: { pattern: '[hash]_[local]' },
         })
+        // lightningcss returns `exports` from a Rust hash map, so its key order
+        // changes between runs (and so would the serialized module below). Sort
+        // the locals into a canonical order before the map is stringified.
         const map = Object.fromEntries(
-          Object.entries(result.exports ?? {}).map(([local, exported]) => [local, exported.name]),
+          Object.entries(result.exports ?? {})
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([local, exported]) => [local, exported.name]),
         )
         styles.push({ id: styleTagId(args.path), text: result.code.toString(), map })
         return { contents: `export default ${JSON.stringify(map)}`, loader: 'js' }
