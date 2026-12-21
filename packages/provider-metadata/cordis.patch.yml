@@ -1,0 +1,3 @@
+- insert:
+    - id: provider-metadata
+      name: '@tunefun/dsh-provider-metadata'

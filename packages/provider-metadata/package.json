@@ -1,0 +1,47 @@
+{
+  "name": "@tunefun/dsh-provider-metadata",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enrich a custom DSH model API provider's configured models from its /v1/models metadata.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.host.json --noEmit",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "pack": "node build.mjs && pnpm pack --pack-destination dist"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "esbuild": "^0.25.10",
+    "typescript": "^5.9.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-models"
+      ]
+    }
+  }
+}

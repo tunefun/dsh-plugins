@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Provider model metadata",
+    "description": "Adds an Enrich model metadata panel at the bottom of Settings → Models. Pick one custom model API provider, preview the metadata read from its /v1/models endpoint, then apply it to that provider's already-configured models: display name, context window, output cap, input modalities, reasoning levels and default level, and Anthropic mid-conversation compatibility switches. By default only missing fields are filled; existing different values are listed and left alone unless Overwrite existing values is checked. Models are never added, removed, or renamed, no credential or other provider is changed, and only providers declared in the current profile are handled. Applying makes a request to the selected provider's endpoint. Disabling removes the panel and leaves the stored configuration unchanged."
+  }
+}

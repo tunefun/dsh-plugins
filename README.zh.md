@@ -1,13 +1,17 @@
 # dsh-plugins
 
-在 Chat 里渲染图表代码块的 DeepSeek Harness 插件合集，放在同一个仓库里维护。
+DeepSeek Harness 插件合集，放在同一个仓库里维护。
 
 | 包 | 代码块 | 渲染方式 |
 | --- | --- | --- |
 | [`packages/mermaid`](packages/mermaid) | ```` ```mermaid ```` | Mermaid 11，在 Web 客户端里渲染 |
 | [`packages/tikz`](packages/tikz) | ```` ```tikz ```` | TikZJax（WebAssembly TeX），在 Host 上编译 |
 
-两个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
+| 包 | 能力 |
+| --- | --- |
+| [`packages/provider-metadata`](packages/provider-metadata) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
+
+每个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
 `README.zh.md` 中文）。
 
 ## 构建
@@ -17,6 +21,7 @@
 ```bash
 cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
+cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` 做类型检查，`pnpm run pack` 生成可安装的 tarball（输出在 `dist/`）。
@@ -41,7 +46,7 @@ cd packages/mermaid && pnpm run pack   # 生成 dist/tunefun-dsh-mermaid-<versio
 }
 ```
 
-每次 release 两个包都会挂在同一个 release 里，所以这里也可以指向 GitHub Release。URL 同时带
+每次 release 所有包都会挂在同一个 release 里，所以这里也可以指向 GitHub Release。URL 同时带
 tag 和版本号，可复现：
 
 ```jsonc
@@ -50,12 +55,13 @@ tag 和版本号，可复现：
 
 ## 发布
 
-每次发布是"发布列车"：一个 tag 带上两个包，资产各自保留自己的版本号。
+每次发布是"发布列车"：一个 tag 带上所有包，资产各自保留自己的版本号。
 
 | 资产 | 用途 |
 | --- | --- |
 | `tunefun-dsh-mermaid-<version>.tgz` | 配置里锁定版本用这个 |
 | `tunefun-dsh-tikz-<version>.tgz` | 同上 |
+| `tunefun-dsh-provider-metadata-<version>.tgz` | 同上 |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
 
 ```bash
@@ -68,11 +74,12 @@ git push origin v2026.12.14        # .github/workflows/release.yml 构建、打�
 
 ## 历史
 
-两个插件原来都是独立仓库。导入时用 `git filter-repo --to-subdirectory-filter` 把提交路径
+Mermaid 和 TikZ 两个插件原来都是独立仓库。导入时用 `git filter-repo --to-subdirectory-filter` 把提交路径
 整体加上了包目录前缀，因此每个提交都还在、作者/时间/message 也保持原样，只是因为路径变了，
 提交的 SHA 与原来的独立仓库不同。
 
 ## 依赖
 
 - Node.js 与 pnpm（每个包的 lockfile 各自锁定版本）。
-- 暴露 `conversation.chat.markdown.fence` 插槽的 DSH 版本。
+- 图表插件需要暴露 `conversation.chat.markdown.fence` 插槽的 DSH 版本；提供商元数据面板
+  需要 `settings.models.footer` 插槽。

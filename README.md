@@ -1,12 +1,15 @@
 # dsh-plugins
 
-DeepSeek Harness plugins that render diagram code fences in the Chat, kept together in one
-repository.
+DeepSeek Harness plugins, kept together in one repository.
 
 | Package | Fence | Renderer |
 | --- | --- | --- |
 | [`packages/mermaid`](packages/mermaid) | ```` ```mermaid ```` | Mermaid 11, rendered in the Web client |
 | [`packages/tikz`](packages/tikz) | ```` ```tikz ```` | TikZJax (WebAssembly TeX), compiled on the Host |
+
+| Package | Capability |
+| --- | --- |
+| [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
@@ -19,6 +22,7 @@ installed:
 ```bash
 cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
+cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` type-checks each package, and `pnpm run pack` produces the installable
@@ -44,7 +48,7 @@ cd packages/mermaid && pnpm run pack   # writes dist/tunefun-dsh-mermaid-<versio
 }
 ```
 
-Each release carries both packages, so the same line can point at a GitHub Release instead.
+Each release carries every package, so the same line can point at a GitHub Release instead.
 The URL names the tag and the versioned asset, so it is reproducible:
 
 ```jsonc
@@ -53,13 +57,14 @@ The URL names the tag and the versioned asset, so it is reproducible:
 
 ## Releases
 
-A release is a release train: one tag carries both packages, and each asset keeps its own
+A release is a release train: one tag carries every package, and each asset keeps its own
 version.
 
 | Asset | Use |
 | --- | --- |
 | `tunefun-dsh-mermaid-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-provider-metadata-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash
@@ -73,7 +78,7 @@ side-steps the tarball caching in pnpm — the URL only changes when the package
 
 ## History
 
-Both plugins were developed as standalone repositories. Their history was imported with
+The Mermaid and TikZ plugins were developed as standalone repositories. Their history was imported with
 `git filter-repo --to-subdirectory-filter`, so every commit is still present under its
 package path with the original author, date, and message. The commit SHAs differ from the
 standalone repositories, because the paths inside each commit changed.
@@ -81,4 +86,5 @@ standalone repositories, because the paths inside each commit changed.
 ## Requirements
 
 - Node.js and pnpm (each package pins its own dependency versions in its lockfile).
-- A DSH build that exposes the `conversation.chat.markdown.fence` slot.
+- A DSH build that exposes the `conversation.chat.markdown.fence` slot for the diagram
+  plugins, and the `settings.models.footer` slot for the provider metadata panel.

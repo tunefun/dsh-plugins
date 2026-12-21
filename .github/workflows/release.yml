@@ -1,10 +1,11 @@
 name: release
 
-# One release carries both packages. The tag names the release train
+# One release carries every package. The tag names the release train
 # (`v2026.12.14`); each package keeps its own version in its asset file name.
 #
 # Assets per release:
 #   tunefun-dsh-mermaid-<version>.tgz   tunefun-dsh-tikz-<version>.tgz
+#   tunefun-dsh-provider-metadata-<version>.tgz
 #   SHA256SUMS
 #
 # The asset names are the only names: no unversioned aliases, so a release holds
@@ -28,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz]
+        package: [packages/mermaid, packages/tikz, packages/provider-metadata]
     steps:
       - uses: actions/checkout@v4
         with:
