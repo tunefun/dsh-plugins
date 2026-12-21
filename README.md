@@ -10,7 +10,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | Package | Capability |
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
-| [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models** |
+| [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
 | [`packages/markdown-toc`](packages/markdown-toc) | Adds a clickable outline in the right sidebar. It opens automatically only when a turn finishes in the foreground and you’re reading its qualifying final reply. |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs

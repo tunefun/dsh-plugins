@@ -71,9 +71,10 @@ assert.equal(styleTags[0].attrs['data-plugin-css'], '@tunefun/dsh-chatgpt-login/
 assert.ok(styleTags[0].textContent.includes('.tfl-panel'), 'the installed stylesheet has no panel rule')
 console.log(`style tag installed: ${JSON.stringify(styleTags[0].attrs)}`)
 
-/** Apply against a recording context, keeping the registered component. */
+/** Apply against a recording context, keeping the registered components. */
 const dictionaries = {}
 const registered = []
+const injectedSlots = []
 const ctx = {
   effect(callback) {
     const dispose = callback()
@@ -89,7 +90,7 @@ const ctx = {
   },
   slots: {
     inject(key, callback) {
-      assert.equal(key, 'settings.models.provider-card')
+      injectedSlots.push(key)
       return callback()
     },
     register(options, component) {
@@ -102,8 +103,16 @@ exports.apply(ctx)
 
 assert.equal(typeof dictionaries.en?.signIn, 'string')
 assert.equal(typeof dictionaries.zh?.signIn, 'string')
-assert.equal(registered.length, 1)
-const { options, component } = registered[0]
+assert.deepEqual(injectedSlots, ['settings.models.provider-card', 'sidebar.footer.action'])
+assert.equal(registered.length, 2)
+const providerRegistration = registered.find(entry => entry.options.name === 'settings.models.provider-card')
+const sidebarRegistration = registered.find(entry => entry.options.name === 'sidebar.footer.action')
+assert.ok(providerRegistration)
+assert.ok(sidebarRegistration)
+assert.equal(sidebarRegistration.options.id, '@tunefun/dsh-chatgpt-login/sidebar-usage')
+assert.equal(sidebarRegistration.options.locale, 'chatgpt-login')
+assert.equal(typeof sidebarRegistration.component, 'function')
+const { options, component } = providerRegistration
 assert.equal(options.name, 'settings.models.provider-card')
 assert.equal(options.key, 'llm-pi-ai')
 assert.equal(options.locale, 'chatgpt-login')
@@ -151,13 +160,14 @@ host.apply({
     describeRecord: async () => ({ configured: false, kind: null, writable: false }),
     readRecord: async () => undefined,
     deleteRecord: async () => {},
+    modifyRecord: async () => undefined,
   },
   llm: { listProviders: () => [] },
 })
 
 assert.deepEqual(
   routes.map(route => route.path).sort(),
-  ['/chatgpt-login/answer', '/chatgpt-login/cancel', '/chatgpt-login/logout', '/chatgpt-login/start', '/chatgpt-login/state'],
+  ['/chatgpt-login/answer', '/chatgpt-login/cancel', '/chatgpt-login/logout', '/chatgpt-login/start', '/chatgpt-login/state', '/chatgpt-login/usage'],
 )
 assert.ok(routes.every(route => route.kind === 'exact' && route.auth === 'required' && typeof route.handler === 'function'))
 console.log(`host routes: ${routes.map(route => route.path).join(', ')}`)
@@ -179,3 +189,18 @@ assert.equal(payload.state.provider, 'openai-codex')
 assert.equal(payload.state.credential.configured, false)
 assert.equal(payload.state.attempt, null)
 console.log(`state: provider=${payload.state.provider} configured=${payload.state.credential.configured}`)
+
+const usageRoute = routes.find(route => route.path === '/chatgpt-login/usage')
+const usageRes = {
+  statusCode: 0,
+  headers: {},
+  body: '',
+  setHeader(name, value) { this.headers[name.toLowerCase()] = value },
+  end(chunk) { this.body = chunk === undefined ? '' : String(chunk) },
+}
+await usageRoute.handler({ method: 'GET' }, usageRes, { principal: { kind: 'owner' } })
+assert.equal(usageRes.statusCode, 200)
+const usagePayload = JSON.parse(usageRes.body)
+assert.equal(usagePayload.ok, true)
+assert.equal(usagePayload.usage.status, 'signed-out')
+console.log(`usage: status=${usagePayload.usage.status}`)

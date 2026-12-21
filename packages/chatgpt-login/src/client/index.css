@@ -237,3 +237,182 @@
 .tfl-input::placeholder {
   color: var(--dsw-alias-label-secondary);
 }
+
+.tfl-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.tfl-usage-head,
+.tfl-usage-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tfl-usage-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.tfl-usage-plan {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.tfl-usage-message {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tfl-usage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tfl-usage-window {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.tfl-usage-value,
+.tfl-usage-reset {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tfl-usage-reset {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.tfl-meter {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.tfl-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-brand-primary);
+}
+
+/* Sidebar quota button, fixed beside the account row. The slot wrapper is
+   zero-sized: it adds no height to the sidebar foot, so the workspace and
+   session list keep their full space. The round button mirrors Codex's quota
+   control: two ring arcs around a small diamond, with no text. */
+.tfl-foot {
+  flex: none;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.tfl-foot-button {
+  position: fixed;
+  z-index: 29;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .tfl-foot-button:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.tfl-foot-button[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.tfl-foot-button:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: 1px;
+}
+
+.tfl-foot-ring {
+  flex: none;
+  display: block;
+}
+
+.tfl-foot-ring-track {
+  stroke: var(--dsw-alias-border-l2);
+}
+
+.tfl-foot-ring-arc {
+  transition: stroke-dashoffset 400ms ease, opacity 160ms linear;
+}
+
+.tfl-foot-ring-low {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.tfl-foot-ring-warn {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tfl-foot-ring-arc {
+    transition: none;
+  }
+}
+
+/* Fixed so the sidebar's overflow clip cannot cut the card. Its horizontal
+   center is measured from the round button before paint, like Codex's quota
+   card above its ring. */
+.tfl-foot-panel {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.tfl-foot-panel .tfl-usage {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}

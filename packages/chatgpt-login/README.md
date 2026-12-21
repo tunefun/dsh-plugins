@@ -18,6 +18,17 @@ provider's card. The card gains a **ChatGPT Plus** panel with:
   (`llm-pi-ai/openai-codex`), after asking for confirmation.
 - A live signed-in / signing-in state, the credential expiry, and the link to
   reopen the ChatGPT authorization page.
+- **Usage** — while signed in, shows the plan name and the 5-hour / weekly
+  Codex usage windows with the percent used and reset time. The settings panel
+  has the full view; a compact Codex-style circular **ChatGPT quota** button
+  (two ring arcs around a diamond) sits beside the account row at the sidebar
+  foot and opens the same details on click. Like Codex, the top arc shows the
+  5-hour window's remaining percentage and the longer bottom arc shows the
+  weekly remaining percentage. Its tooltip and accessible label carry the
+  summary. It is fixed over that row instead of adding another footer row, so
+  the workspace/session list keeps its height; it hides when the sidebar
+  collapses to the icon rail. The details card is centered directly above the
+  button.
 
 The panel is not a second model provider. It drives the authorization flow
 that `@deepseek-ai/dsh-llm-pi-ai` already registers for the `openai-codex`
@@ -95,11 +106,23 @@ Build output (`lib/`) and packed archives (`dist/`) are ignored by git.
 
 ## Behaviour and limits
 
-- The host serves five owner-only JSON routes under `/chatgpt-login`
-  (`state`, `start`, `answer`, `cancel`, `logout`). They are gated by the
+- The host serves six owner-only JSON routes under `/chatgpt-login`
+  (`state`, `start`, `answer`, `cancel`, `logout`, `usage`). They are gated by the
   WebServer's `required` admission and an explicit owner-principal check.
-- Only flow notices and prompts cross to the browser. The access token,
-  refresh token, and raw credential record never leave the host.
+- Only flow notices and prompts, plus whitelisted usage fields, cross to the
+  browser. The access token, refresh token, account identifier, and raw
+  credential record never leave the host.
+- Subscription usage comes from ChatGPT's Codex backend
+  (`https://chatgpt.com/backend-api/wham/usage`), the endpoint behind Codex's
+  own usage view. It is undocumented and may change without notice; DSH itself
+  exposes no quota API. The Host reads it with the stored OAuth grant,
+  refreshes that grant through `ctx.credentials.modifyRecord` when needed, and
+  caches a successful snapshot for 60 seconds. Only the plan name, window
+  duration, used percent, reset time, and limit-reached flag reach the browser;
+  account identifiers, e-mail addresses, tokens, and the raw response stay in
+  the Host. Additional model-specific limits and credits are not shown. While
+  the plugin is loaded, the sidebar button refreshes the usage about once a
+  minute; the Host's cache keeps that from multiplying backend requests.
 - One attempt can run at a time (the authorization seam enforces this). A new
   attempt gets a fresh state snapshot, and `Cancel sign-in` withdraws it
   through `ctx.authorization.cancel`. An abandoned attempt also times out
@@ -119,9 +142,10 @@ Build output (`lib/`) and packed archives (`dist/`) are ignored by git.
 |---|---|
 | `index.js` | Package entry; forwards to the built `lib/index.js` |
 | `cordis.patch.yml` | Inserts the `chatgpt-login` Loader row |
-| `src/index.ts` | Host routes, attempt/prompt state, sign-out |
+| `src/index.ts` | Host routes, attempt/prompt state, sign-out, usage cache |
+| `src/usage.ts` | Reads and refreshes the Codex grant; reads and whitelists ChatGPT usage |
 | `src/shared.ts` | Wire types and route constants shared by both halves |
-| `src/client/index.tsx` | Provider-card account panel |
+| `src/client/index.tsx` | Provider-card account panel and persistent sidebar quota entry |
 | `src/client/index.css` | Theme-token styling (prefixed `tfl-`) |
 | `src/client/locales.ts` | English / Chinese UI copy |
 | `src/client/env.d.ts` | Declares the locale namespace keys to the slot types |
@@ -131,5 +155,5 @@ Build output (`lib/`) and packed archives (`dist/`) are ignored by git.
 | `smoke.mjs` | Renders the built client and checks the built Host entry |
 | `docs/*` · `icon.svg` | Detail-page image/document and plugin icon |
 | `locale/*.json` | Plugin Manager title, description and detail document |
-| `test/host.test.mjs` | Route-level tests with a scripted authorization flow |
+| `test/host.test.mjs` | Route-level tests with a scripted authorization flow and stubbed usage backend |
 | `test/client.test.mjs` | Loads the built browser bundle and checks its registration |

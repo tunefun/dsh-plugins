@@ -14,5 +14,5 @@
     "noImplicitOverride": true,
     "types": ["node"]
   },
-  "include": ["src/index.ts", "src/shared.ts"]
+  "include": ["src/index.ts", "src/shared.ts", "src/usage.ts"]
 }

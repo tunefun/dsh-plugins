@@ -28,6 +28,7 @@ test('built client bundle loads and registers the provider-card occupant', () =>
   assert.deepEqual(Array.from(exports.inject), ['slots', 'locale'])
 
   const registrations = []
+  const injectedSlots = []
   const dictionaries = {}
   let localeRegistration
   const ctx = {
@@ -42,7 +43,7 @@ test('built client bundle loads and registers the provider-card occupant', () =>
     },
     slots: {
       inject(slot, callback) {
-        assert.equal(slot, 'settings.models.provider-card')
+        injectedSlots.push(slot)
         return callback()
       },
       register(options, component) {
@@ -56,16 +57,25 @@ test('built client bundle loads and registers the provider-card occupant', () =>
   assert.equal(localeRegistration, 'chatgpt-login')
   assert.equal(typeof dictionaries.en.signIn, 'string')
   assert.equal(typeof dictionaries.zh.signIn, 'string')
+  assert.equal(typeof dictionaries.en.usageTitle, 'string')
+  assert.equal(typeof dictionaries.zh.usageTitle, 'string')
   assert.equal(Object.keys(dictionaries.en).length, Object.keys(dictionaries.zh).length)
-  assert.equal(registrations.length, 1)
-  assert.equal(registrations[0].options.name, 'settings.models.provider-card')
-  assert.equal(registrations[0].options.key, 'llm-pi-ai')
-  assert.equal(registrations[0].options.locale, 'chatgpt-login')
-  assert.equal(typeof registrations[0].component, 'function')
+  assert.deepEqual(injectedSlots, ['settings.models.provider-card', 'sidebar.footer.action'])
+  assert.equal(registrations.length, 2)
+  const provider = registrations.find(entry => entry.options.name === 'settings.models.provider-card')
+  const sidebar = registrations.find(entry => entry.options.name === 'sidebar.footer.action')
+  assert.ok(provider)
+  assert.equal(provider.options.key, 'llm-pi-ai')
+  assert.equal(provider.options.locale, 'chatgpt-login')
+  assert.equal(typeof provider.component, 'function')
+  assert.ok(sidebar)
+  assert.equal(sidebar.options.id, '@tunefun/dsh-chatgpt-login/sidebar-usage')
+  assert.equal(sidebar.options.locale, 'chatgpt-login')
+  assert.equal(typeof sidebar.component, 'function')
 
   // The extension is rendered for every pi-ai provider card; other providers
   // must get nothing from this plugin.
-  const ignored = registrations[0].component({ provider: { provider: 'anthropic' }, t: () => '' })
+  const ignored = provider.component({ provider: { provider: 'anthropic' }, t: () => '' })
   assert.equal(ignored, null)
 })
 

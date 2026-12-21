@@ -16,6 +16,12 @@
 - **退出登录** —— 二次确认后删除 DSH 为 OpenAI Codex 保存的凭据记录
   （`llm-pi-ai/openai-codex`）。
 - 实时显示已登录／正在登录状态、凭据到期时间，并保留重新打开 ChatGPT 授权页的链接。
+- **用量** —— 登录后显示当前套餐，以及 5 小时／每周 Codex 额度窗口的已用百分比和
+  重置时间。设置页里有完整面板；侧栏底部的账号行右侧还有一个 Codex 风格的圆形
+  **ChatGPT 额度** 按钮（双弧环 + 中央菱形），在任意主界面都能看到，悬停提示和无障碍
+  标签里有摘要，点击展开详情。和 Codex 一样，顶部短弧表示 5 小时窗口的剩余百分比，
+  底部较长的弧表示每周剩余百分比。它固定叠放在账号行右侧，不额外新增一行，因此工作区
+  和会话列表的高度不变；侧栏折叠成图标栏时隐藏。详情卡片以按钮为中心，显示在按钮正上方。
 
 它不是第二个模型提供方，只是给 `@deepseek-ai/dsh-llm-pi-ai` 已经为
 `openai-codex` 注册的授权流程加了一个界面。模型请求走 ChatGPT 订阅额度，
@@ -85,11 +91,19 @@ DSH `0.3.0-rc.4` 的类型包只作为开发依赖；构建产物在运行时不
 
 ## 行为与限制
 
-- 宿主在 `/chatgpt-login` 下提供五个仅 owner 可访问的 JSON 路由
-  （`state`、`start`、`answer`、`cancel`、`logout`）。它们经过 WebServer 的
+- 宿主在 `/chatgpt-login` 下提供六个仅 owner 可访问的 JSON 路由
+  （`state`、`start`、`answer`、`cancel`、`logout`、`usage`）。它们经过 WebServer 的
   `required` 准入，并显式检查 owner 身份。
-- 只有 flow 的提示和问题会发给浏览器；access token、refresh token 和原始凭据
-  记录不会离开宿主。
+- 只有 flow 的提示和问题以及白名单内的用量字段会发给浏览器；access token、
+  refresh token、账号标识和原始凭据记录不会离开宿主。
+- 订阅用量来自 ChatGPT 的 Codex 后端
+  （`https://chatgpt.com/backend-api/wham/usage`），也就是 Codex 自身用量视图使用的
+  接口。该接口未公开，可能随时变化；DSH 本身没有额度查询 API。宿主会用已保存的
+  OAuth 凭据读取它，必要时通过 `ctx.credentials.modifyRecord` 刷新凭据，并把成功的
+  快照缓存 60 秒。浏览器只会收到套餐名、窗口时长、已用百分比、重置时间和是否达到
+  上限；账号标识、邮箱、token 和原始响应都留在宿主。额外的按模型限额和 credits
+  不显示。插件加载期间，侧栏额度按钮大约每分钟刷新一次用量；宿主缓存避免了重复的
+  后端请求。
 - 同时只能有一个登录尝试（授权 seam 保证这一点）。`取消登录` 通过
   `ctx.authorization.cancel` 撤回；无人处理的尝试 15 分钟后超时。
 - 登录尝试保存在运行中的 DSH 进程里；刷新页面不会丢，但卸载插件或重启 DSH 会。
@@ -104,9 +118,10 @@ DSH `0.3.0-rc.4` 的类型包只作为开发依赖；构建产物在运行时不
 |---|---|
 | `index.js` | 包入口，转发到构建产物 `lib/index.js` |
 | `cordis.patch.yml` | 插入 `chatgpt-login` 这条 Loader 行 |
-| `src/index.ts` | 宿主路由、登录尝试与提示状态、退出登录 |
+| `src/index.ts` | 宿主路由、登录尝试与提示状态、退出登录、用量缓存 |
+| `src/usage.ts` | 读取并刷新 Codex 凭据；读取并白名单过滤 ChatGPT 用量 |
 | `src/shared.ts` | 两侧共用的传输类型与路由常量 |
-| `src/client/index.tsx` | 提供方卡片里的账号面板 |
+| `src/client/index.tsx` | 提供方卡片账号面板与侧栏底部的常驻额度入口 |
 | `src/client/index.css` | 只使用主题 token 的样式（`tfl-` 前缀） |
 | `src/client/locales.ts` | 中英文界面文案 |
 | `src/client/env.d.ts` | 向槽位类型声明本插件的文案键 |
@@ -116,5 +131,5 @@ DSH `0.3.0-rc.4` 的类型包只作为开发依赖；构建产物在运行时不
 | `smoke.mjs` | 渲染构建后的客户端并检查宿主入口 |
 | `docs/*` · `icon.svg` | 详情页的配图/文档与插件图标 |
 | `locale/*.json` | 插件管理器的标题、描述与详情文档声明 |
-| `test/host.test.mjs` | 使用脚本化授权 flow 的路由测试 |
+| `test/host.test.mjs` | 使用脚本化授权 flow 和桩用量后端的路由测试 |
 | `test/client.test.mjs` | 加载构建后的浏览器 bundle 并检查其注册 |

@@ -9,7 +9,8 @@
  * - starts the existing flow and relays its notices/prompts to the browser;
  * - feeds the user's answers back into the running flow;
  * - cancels an attempt; and
- * - deletes the stored credential on sign-out.
+ * - deletes the stored credential on sign-out; and
+ * - reports ChatGPT/Codex subscription usage read with the stored grant.
  *
  * The credential itself is written by the authorization seam through the
  * existing pi-ai flow — this plugin never reads, copies, or returns a token.
@@ -41,7 +42,9 @@ import {
   type LoginState,
   type PromptOptionView,
   type PromptView,
+  type UsageView,
 } from './shared.ts'
+import { readCodexUsage } from './usage.ts'
 
 /** Services this surface needs. `llm` is read for the provider's live state. */
 export const inject = ['webServer', 'authorization', 'credentials', 'llm']
@@ -53,6 +56,8 @@ const LOGIN_TIMEOUT_MS = 15 * 60 * 1000
 const MAX_BODY_BYTES = 16 * 1024
 const MAX_VALUE_LENGTH = 16 * 1024
 const MAX_TEXT_LENGTH = 2000
+/** How long a successful usage snapshot is reused before asking ChatGPT again. */
+const USAGE_CACHE_MS = 60_000
 
 /** A failure this API reports as a normal JSON error response. */
 class HttpError extends Error {
@@ -250,6 +255,8 @@ export function apply(ctx: Context): void {
   let activeTimer: ReturnType<typeof setTimeout> | undefined
   /** Tie-breaker for snapshots created in the same millisecond. */
   let snapshotSequence = 0
+  /** Last successful usage read, reused briefly; failures are never cached. */
+  let usageCache: { readonly at: number; readonly value: UsageView } | null = null
 
   /**
    * Read the live AuthorizationEntry for our credential record without
@@ -288,6 +295,7 @@ export function apply(ctx: Context): void {
       info = undefined
     }
     let expiresAt: number | null = null
+    if (info?.configured !== true) usageCache = null
     if (info?.configured === true) {
       try {
         expiresAt = expiryOf(await ctx.credentials.readRecord(KEY))
@@ -301,6 +309,18 @@ export function apply(ctx: Context): void {
       writable: info?.writable === true,
       expiresAt,
     }
+  }
+
+  /**
+   * Read ChatGPT subscription usage for the signed-in Codex account. Successful
+   * snapshots are cached for a minute; failures are not, so Retry works at once.
+   */
+  async function usageSnapshot(): Promise<UsageView> {
+    const cached = usageCache
+    if (cached !== null && Date.now() - cached.at < USAGE_CACHE_MS) return cached.value
+    const value = await readCodexUsage({ credentials: ctx.credentials, key: KEY })
+    if (value.status === 'ready') usageCache = { at: value.fetchedAt, value }
+    return value
   }
 
   /**
@@ -466,6 +486,7 @@ export function apply(ctx: Context): void {
         if (attempt !== current) return
         if (outcome.status === 'authorized') {
           current.status = 'authorized'
+          usageCache = null
         } else if (timedOut) {
           current.status = 'failed'
           current.error = 'TIMED_OUT'
@@ -555,6 +576,7 @@ export function apply(ctx: Context): void {
       clearTimeout(activeTimer)
       activeTimer = undefined
     }
+    usageCache = null
     await ctx.credentials.deleteRecord(KEY)
     return snapshot()
   }
@@ -567,8 +589,16 @@ export function apply(ctx: Context): void {
     { method: 'POST', suffix: '/logout', run: () => logout() },
   ]
 
-  for (const route of routes) {
-    const { method, suffix, run } = route
+  /**
+   * Register one owner-only JSON route with shared admission, method, body and
+   * error handling. `key` names the success field the browser reads.
+   */
+  function registerRoute(
+    method: RouteMethod,
+    suffix: string,
+    key: 'state' | 'usage',
+    run: (body: Record<string, unknown>) => Promise<unknown>,
+  ): void {
     ctx.effect(() => ctx.webServer.register({
       kind: 'exact',
       auth: 'required',
@@ -586,8 +616,8 @@ export function apply(ctx: Context): void {
         }
         try {
           const body = method === 'POST' ? await readJsonBody(req) : {}
-          const state = await run(body)
-          sendJson(res, 200, { ok: true, state })
+          const result = await run(body)
+          sendJson(res, 200, { ok: true, [key]: result })
         } catch (error) {
           if (error instanceof HttpError) {
             sendJson(res, error.status, { ok: false, error: { code: error.code, message: error.message } })
@@ -599,6 +629,9 @@ export function apply(ctx: Context): void {
       },
     }), `chatgpt-login: ${method} ${ROUTE_PREFIX}${suffix}`)
   }
+
+  for (const route of routes) registerRoute(route.method, route.suffix, 'state', route.run)
+  registerRoute('GET', '/usage', 'usage', () => usageSnapshot())
 
   ctx.effect(() => () => {
     if (attempt !== null && attempt.status === 'running') {

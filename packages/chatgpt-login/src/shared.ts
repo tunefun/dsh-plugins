@@ -13,7 +13,7 @@ export const CREDENTIAL_KEY = 'llm-pi-ai/openai-codex'
 export const ROUTE_PREFIX = '/chatgpt-login'
 
 /** Every JSON endpoint this plugin owns, relative to {@link ROUTE_PREFIX}. */
-export type ChatGptLoginRoute = 'state' | 'start' | 'answer' | 'cancel' | 'logout'
+export type ChatGptLoginRoute = 'state' | 'start' | 'answer' | 'cancel' | 'logout' | 'usage'
 
 /** One choice in a flow-owned select prompt. */
 export interface PromptOptionView {
@@ -78,6 +78,30 @@ export interface LoginState {
   readonly attempt: AttemptView | null
   readonly serverTime: number
   readonly serverSeq: number
+}
+
+/** One subscription limit window, named by its duration rather than position. */
+export interface UsageWindowView {
+  readonly usedPercent: number
+  readonly windowSeconds: number
+  /** Epoch milliseconds; null when the backend sent neither reset field. */
+  readonly resetsAt: number | null
+}
+
+/** Lifecycle of the last attempt to read ChatGPT subscription usage. */
+export type UsageStatus = 'ready' | 'signed-out' | 'unavailable' | 'error'
+
+/**
+ * Whitelisted usage facts from ChatGPT's Codex backend. Account identifiers,
+ * e-mail addresses, raw response bodies, and tokens never enter this shape.
+ */
+export interface UsageView {
+  readonly status: UsageStatus
+  readonly plan: string | null
+  readonly windows: readonly UsageWindowView[]
+  readonly limitReached: boolean
+  readonly fetchedAt: number
+  readonly errorCode: string | null
 }
 
 /** The `{ ok: true, state }` success envelope of the plugin's JSON API. */

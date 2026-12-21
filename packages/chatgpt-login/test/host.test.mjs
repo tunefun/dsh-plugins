@@ -101,6 +101,12 @@ function makeHarness(script) {
         assert.equal(key, KEY)
         record = undefined
       },
+      async modifyRecord(key, mutate) {
+        assert.equal(key, KEY)
+        const next = await mutate(record)
+        if (next !== undefined) record = next
+        return record
+      },
     },
     llm: {
       listProviders() { return [{ id: 'openai-codex', name: 'OpenAI Codex' }] },
@@ -330,6 +336,12 @@ test('owner-only admission and method checks guard every route', async () => {
   const wrongMethod = await harness.call('POST', 'state', {})
   assert.equal(wrongMethod.status, 405)
   assert.equal(wrongMethod.headers.allow, 'GET')
+  const usageForbidden = await harness.call('GET', 'usage', undefined, { owner: false })
+  assert.equal(usageForbidden.status, 403)
+  assert.equal(usageForbidden.body.ok, false)
+  const usageWrongMethod = await harness.call('POST', 'usage', {})
+  assert.equal(usageWrongMethod.status, 405)
+  assert.equal(usageWrongMethod.headers.allow, 'GET')
   harness.dispose()
 })
 
@@ -354,5 +366,247 @@ test('a library error exposes only a stable code, never its message', async () =
   assert.equal(state.attempt.status, 'failed')
   assert.equal(state.attempt.error, 'TOKEN_RESPONSE_INVALID')
   assert.equal(JSON.stringify(state).includes('super-secret-token'), false)
+  harness.dispose()
+})
+
+const USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
+const TOKEN_URL = 'https://auth.openai.com/oauth/token'
+
+/** Replace global fetch for one test; `after` restores it even on failure. */
+function stubUsageFetch(t, handler) {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const call = { url: String(url), init }
+    calls.push(call)
+    const reply = await handler(call)
+    return new Response(JSON.stringify(reply.body), {
+      status: reply.status ?? 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+  t.after(() => { globalThis.fetch = original })
+  return calls
+}
+
+function accessJwt(accountId) {
+  const payload = Buffer.from(JSON.stringify({
+    'https://api.openai.com/auth': { chatgpt_account_id: accountId },
+  })).toString('base64url')
+  return `header.${payload}.signature`
+}
+
+test('usage route returns whitelisted Codex windows and caches the result', async (t) => {
+  const harness = makeHarness(async () => ({ status: 'cancelled' }))
+  const before = Date.now()
+  harness.setRecord({
+    kind: 'grant',
+    payload: {
+      type: 'oauth',
+      access: 'usage-access-token',
+      refresh: 'usage-refresh-token',
+      expires: before + 3_600_000,
+      accountId: 'acct-usage',
+    },
+  })
+  const calls = stubUsageFetch(t, () => ({
+    status: 200,
+    body: {
+      user_id: 'user-private',
+      account_id: 'acct-usage',
+      email: 'private@example.test',
+      plan_type: 'plus',
+      rate_limit: {
+        allowed: true,
+        limit_reached: false,
+        primary_window: { used_percent: 12, limit_window_seconds: 18000, reset_at: 1790000000 },
+        secondary_window: { used_percent: '34.5', limit_window_seconds: 604800, reset_after_seconds: 3600 },
+      },
+    },
+  }))
+
+  const result = await harness.call('GET', 'usage')
+  assert.equal(result.status, 200)
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.equal(result.body.ok, true)
+  const usage = result.body.usage
+  assert.equal(usage.status, 'ready')
+  assert.equal(usage.plan, 'plus')
+  assert.equal(usage.limitReached, false)
+  assert.equal(usage.errorCode, null)
+  assert.deepEqual(usage.windows.map(window => window.windowSeconds), [18000, 604800])
+  assert.equal(usage.windows[0].usedPercent, 12)
+  assert.equal(usage.windows[0].resetsAt, 1790000000 * 1000)
+  assert.equal(usage.windows[1].usedPercent, 34.5)
+  assert.ok(usage.windows[1].resetsAt >= before + 3_600_000)
+  assert.ok(usage.windows[1].resetsAt <= Date.now() + 3_600_000)
+
+  const serialised = JSON.stringify(result.body)
+  for (const secret of ['usage-access-token', 'usage-refresh-token', 'private@example.test', 'user-private', 'acct-usage']) {
+    assert.equal(serialised.includes(secret), false, `${secret} is not returned`)
+  }
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, USAGE_URL)
+  assert.equal(calls[0].init.method, 'GET')
+  assert.equal(calls[0].init.redirect, 'error')
+  assert.ok(calls[0].init.signal instanceof AbortSignal)
+  const headers = new Headers(calls[0].init.headers)
+  assert.equal(headers.get('authorization'), 'Bearer usage-access-token')
+  assert.equal(headers.get('chatgpt-account-id'), 'acct-usage')
+  assert.equal(headers.get('originator'), 'pi')
+
+  const cached = await harness.call('GET', 'usage')
+  assert.equal(cached.status, 200)
+  assert.deepEqual(cached.body.usage.windows, usage.windows)
+  assert.equal(calls.length, 1)
+
+  await harness.call('POST', 'logout', {})
+  harness.setRecord({
+    kind: 'grant',
+    payload: {
+      type: 'oauth',
+      access: 'usage-access-token',
+      refresh: 'usage-refresh-token',
+      expires: Date.now() + 3_600_000,
+      accountId: 'acct-usage',
+    },
+  })
+  const afterLogout = await harness.call('GET', 'usage')
+  assert.equal(afterLogout.status, 200)
+  assert.equal(afterLogout.body.usage.status, 'ready')
+  assert.equal(calls.length, 2)
+  harness.dispose()
+})
+
+test('usage refreshes an expiring OAuth grant through the credential store', async (t) => {
+  const harness = makeHarness(async () => ({ status: 'cancelled' }))
+  harness.setRecord({
+    kind: 'grant',
+    payload: {
+      type: 'oauth',
+      access: 'expired-access',
+      refresh: 'old-refresh',
+      expires: Date.now() - 1000,
+      accountId: 'acct-old',
+    },
+  })
+  const nextAccess = accessJwt('acct-new')
+  const calls = stubUsageFetch(t, (call) => {
+    if (call.url === TOKEN_URL) {
+      return { status: 200, body: { access_token: nextAccess, refresh_token: 'new-refresh', expires_in: 3600 } }
+    }
+    assert.equal(call.url, USAGE_URL)
+    return {
+      status: 200,
+      body: {
+        plan_type: 'pro',
+        rate_limit: {
+          limit_reached: false,
+          primary_window: { used_percent: 50, limit_window_seconds: 604800, reset_at: 1790000000 },
+          secondary_window: null,
+        },
+      },
+    }
+  })
+
+  const result = await harness.call('GET', 'usage')
+  assert.equal(result.status, 200)
+  assert.equal(result.body.usage.status, 'ready')
+  assert.equal(result.body.usage.plan, 'pro')
+  assert.deepEqual(result.body.usage.windows.map(window => window.windowSeconds), [604800])
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].url, TOKEN_URL)
+  assert.equal(calls[0].init.method, 'POST')
+  const tokenBody = new URLSearchParams(String(calls[0].init.body))
+  assert.equal(tokenBody.get('grant_type'), 'refresh_token')
+  assert.equal(tokenBody.get('refresh_token'), 'old-refresh')
+  assert.equal(tokenBody.get('client_id'), 'app_EMoamEEZ73f0CkXaXp7hrann')
+  const usageHeaders = new Headers(calls[1].init.headers)
+  assert.equal(usageHeaders.get('authorization'), `Bearer ${nextAccess}`)
+  assert.equal(usageHeaders.get('chatgpt-account-id'), 'acct-new')
+  assert.equal(harness.record.kind, 'grant')
+  assert.equal(harness.record.payload.type, 'oauth')
+  assert.equal(harness.record.payload.access, nextAccess)
+  assert.equal(harness.record.payload.refresh, 'new-refresh')
+  assert.equal(harness.record.payload.accountId, 'acct-new')
+  assert.ok(harness.record.payload.expires > Date.now())
+  const serialised = JSON.stringify(result.body)
+  assert.equal(serialised.includes(nextAccess), false)
+  assert.equal(serialised.includes('new-refresh'), false)
+  harness.dispose()
+})
+
+test('usage refreshes once and retries after a rejected access token', async (t) => {
+  const harness = makeHarness(async () => ({ status: 'cancelled' }))
+  harness.setRecord({
+    kind: 'grant',
+    payload: {
+      type: 'oauth',
+      access: 'rejected-access',
+      refresh: 'retry-refresh',
+      expires: Date.now() + 3_600_000,
+      accountId: 'acct-retry',
+    },
+  })
+  const nextAccess = accessJwt('acct-retry')
+  let usageCalls = 0
+  const calls = stubUsageFetch(t, (call) => {
+    if (call.url === TOKEN_URL) {
+      return { status: 200, body: { access_token: nextAccess, refresh_token: 'rotated-refresh', expires_in: 3600 } }
+    }
+    assert.equal(call.url, USAGE_URL)
+    usageCalls++
+    if (usageCalls === 1) return { status: 401, body: { error: 'token rejected' } }
+    return {
+      status: 200,
+      body: {
+        plan_type: 'plus',
+        rate_limit: {
+          limit_reached: false,
+          primary_window: { used_percent: 7, limit_window_seconds: 18000, reset_at: 1790000000 },
+        },
+      },
+    }
+  })
+
+  const result = await harness.call('GET', 'usage')
+  assert.equal(result.status, 200)
+  assert.equal(result.body.usage.status, 'ready')
+  assert.deepEqual(result.body.usage.windows.map(window => window.usedPercent), [7])
+  assert.deepEqual(calls.map(call => call.url), [USAGE_URL, TOKEN_URL, USAGE_URL])
+  assert.equal(new Headers(calls[2].init.headers).get('authorization'), `Bearer ${nextAccess}`)
+  assert.equal(harness.record.payload.refresh, 'rotated-refresh')
+  harness.dispose()
+})
+
+test('usage maps an unauthorized reply to a stable code without returning its body', async (t) => {
+  const harness = makeHarness(async () => ({ status: 'cancelled' }))
+  harness.setRecord({
+    kind: 'grant',
+    payload: {
+      type: 'oauth',
+      access: 'unauthorized-access',
+      refresh: '',
+      expires: Date.now() + 3_600_000,
+      accountId: 'acct-usage',
+    },
+  })
+  stubUsageFetch(t, () => ({ status: 401, body: { error: 'server-secret-detail' } }))
+  const result = await harness.call('GET', 'usage')
+  assert.equal(result.status, 200)
+  assert.equal(result.body.usage.status, 'error')
+  assert.equal(result.body.usage.errorCode, 'usage-unauthorized')
+  assert.equal(JSON.stringify(result.body).includes('server-secret-detail'), false)
+  harness.dispose()
+})
+
+test('usage reports signed-out without touching the network', async (t) => {
+  const harness = makeHarness(async () => ({ status: 'cancelled' }))
+  const calls = stubUsageFetch(t, () => { throw new Error('must not fetch while signed out') })
+  const result = await harness.call('GET', 'usage')
+  assert.equal(result.status, 200)
+  assert.equal(result.body.usage.status, 'signed-out')
+  assert.equal(result.body.usage.errorCode, 'usage-signed-out')
+  assert.equal(calls.length, 0)
   harness.dispose()
 })
