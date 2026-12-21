@@ -10,6 +10,7 @@ DeepSeek Harness 插件合集，放在同一个仓库里维护。
 | 包 | 能力 |
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
+| [`packages/chatgpt-login`](packages/chatgpt-login) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro |
 
 每个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
 `README.zh.md` 中文）。
@@ -22,6 +23,7 @@ DeepSeek Harness 插件合集，放在同一个仓库里维护。
 cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
 cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
+cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` 做类型检查，`pnpm run pack` 生成可安装的 tarball（输出在 `dist/`）。
@@ -62,6 +64,7 @@ tag 和版本号，可复现：
 | `tunefun-dsh-mermaid-<version>.tgz` | 配置里锁定版本用这个 |
 | `tunefun-dsh-tikz-<version>.tgz` | 同上 |
 | `tunefun-dsh-provider-metadata-<version>.tgz` | 同上 |
+| `tunefun-dsh-chatgpt-login-<version>.tgz` | 同上 |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
 
 ```bash
@@ -82,4 +85,5 @@ Mermaid 和 TikZ 两个插件原来都是独立仓库。导入时用 `git filter
 
 - Node.js 与 pnpm（每个包的 lockfile 各自锁定版本）。
 - 图表插件需要暴露 `conversation.chat.markdown.fence` 插槽的 DSH 版本；提供商元数据面板
-  需要 `settings.models.footer` 插槽。
+  需要 `settings.models.footer` 插槽；ChatGPT Plus 登录面板需要
+  `settings.models.provider-card` 插槽。

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ChatGPT Plus 登录",
+    "description": "在 设置 → 模型 的 OpenAI Codex 提供方卡片中加入 ChatGPT Plus 登录面板：启动现有的 OpenAI Codex OAuth 流程、转达授权链接和提示，并在退出登录时删除 DSH 保存的凭据。登录使用 ChatGPT Plus 或 Pro 的订阅额度，而不是 OpenAI API key。退出登录只删除 DSH 内的凭据，保留浏览器登录状态和提供方配置；在重新登录前，使用 OpenAI Codex 模型的请求会失败。当前 profile 需要已经配置 openai-codex 提供方。登录尝试只存在于当前 DSH 进程中，插件卸载时会取消。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

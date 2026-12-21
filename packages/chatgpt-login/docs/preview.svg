@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="A settings window with an OpenAI Codex provider card, its ChatGPT Plus sign-in panel, and a signed-out status">
+  <rect width="640" height="300" rx="20" fill="#EDF3FC"/>
+  <rect x="24" y="24" width="592" height="252" rx="16" fill="#FFFFFF" stroke="#C9D6E8" stroke-width="1.5"/>
+  <path d="M40 24H136V276H40A16 16 0 0 1 24 260V40A16 16 0 0 1 40 24Z" fill="#E7EEF8"/>
+  <rect x="36" y="48" width="88" height="24" rx="8" fill="#CFE0F7"/>
+  <circle cx="49" cy="60" r="4" fill="#2E6BC6"/>
+  <rect x="59" y="57" width="50" height="6" rx="3" fill="#4C7EC8"/>
+  <circle cx="49" cy="91" r="3.5" fill="#98ADC8"/>
+  <rect x="59" y="88" width="52" height="6" rx="3" fill="#B7C7DB"/>
+  <circle cx="49" cy="113" r="3.5" fill="#98ADC8"/>
+  <rect x="59" y="110" width="34" height="6" rx="3" fill="#B7C7DB"/>
+  <circle cx="49" cy="246" r="6" fill="none" stroke="#98ADC8" stroke-width="2"/>
+  <circle cx="49" cy="246" r="2" fill="#98ADC8"/>
+  <rect x="61" y="243" width="38" height="6" rx="3" fill="#B7C7DB"/>
+  <rect x="160" y="42" width="118" height="9" rx="4.5" fill="#2B3E56"/>
+  <rect x="160" y="60" width="76" height="5" rx="2.5" fill="#A5B6CC"/>
+  <rect x="156" y="76" width="436" height="188" rx="14" fill="#F9FCFF" stroke="#D3DFEE" stroke-width="1.5"/>
+  <rect x="172" y="90" width="30" height="30" rx="9" fill="#DEF0E9"/>
+  <path d="M181 101l4 4-4 4" fill="none" stroke="#137F69" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M188 111h6" fill="none" stroke="#137F69" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="212" y="95" width="112" height="8" rx="4" fill="#2B3E56"/>
+  <rect x="212" y="109" width="70" height="5" rx="2.5" fill="#9EB1C7"/>
+  <rect x="482" y="94" width="96" height="22" rx="11" fill="#E6F3EE"/>
+  <circle cx="495" cy="105" r="3.5" fill="#1B8A6E"/>
+  <rect x="504" y="102" width="60" height="6" rx="3" fill="#5E9884"/>
+  <path d="M172 132H576" stroke="#E1E9F2" stroke-width="1.5"/>
+  <rect x="172" y="142" width="404" height="108" rx="12" fill="#F0F8F4" stroke="#C6E1D6" stroke-width="1.5"/>
+  <g transform="translate(184 154) scale(0.9)">
+    <rect x="4.5" y="4.5" width="27" height="21" rx="7" fill="#137f69"/>
+    <path d="M11 24.6 9.4 30.6 17.6 25.4Z" fill="#137f69"/>
+    <circle cx="15" cy="13.8" r="3.2" stroke="#ffffff" stroke-width="2.2" fill="none"/>
+    <path d="M17.3 16.1 24 22.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M20.4 19.2 22.6 17M22 20.8 24.3 18.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <rect x="230" y="154" width="110" height="8" rx="4" fill="#22394A"/>
+  <circle cx="234" cy="174" r="3.2" fill="#1B8A6E"/>
+  <rect x="243" y="171" width="68" height="5.5" rx="2.75" fill="#6A9383"/>
+  <rect x="230" y="188" width="150" height="5" rx="2.5" fill="#9BB4A9"/>
+  <rect x="416" y="152" width="144" height="30" rx="15" fill="#137F69"/>
+  <path d="M439 160h8v14h-8" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M454 167h14m-5-5 5 5-5 5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="476" y="164" width="68" height="6" rx="3" fill="#E7F5EF"/>
+  <rect x="416" y="190" width="144" height="28" rx="14" fill="#FFFFFF" stroke="#B3D2C3" stroke-width="1.5"/>
+  <rect x="452" y="201" width="72" height="6" rx="3" fill="#7A9B8D"/>
+</svg>

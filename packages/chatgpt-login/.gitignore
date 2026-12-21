@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output: `pnpm run build` regenerates both; the Host and browser bundles
+# are built before packing and are not source.
+lib/
+dist/
+
+# Editor and OS noise
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log

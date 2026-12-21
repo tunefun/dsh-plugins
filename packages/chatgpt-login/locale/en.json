@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ChatGPT Plus login",
+    "description": "Adds a ChatGPT Plus sign-in panel to the OpenAI Codex provider card in Settings → Models. It starts the existing OpenAI Codex OAuth flow, relays its authorization link and prompts, and deletes DSH's stored credential when you sign out. Signing in uses your ChatGPT Plus or Pro subscription quota rather than an OpenAI API key. Signing out removes only the credential stored in DSH; your browser session and the provider configuration are kept, so model requests fail until you sign in again. This profile must already have the openai-codex provider configured. The login attempt lives in this DSH process and is cancelled when the plugin is unloaded.",
+    "detail": "docs/DETAIL.md"
+  }
+}

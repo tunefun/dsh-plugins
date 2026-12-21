@@ -1,0 +1,3 @@
+- insert:
+    - id: chatgpt-login
+      name: '@tunefun/dsh-chatgpt-login'

@@ -10,6 +10,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | Package | Capability |
 | --- | --- |
 | [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
+| [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models** |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
@@ -23,6 +24,7 @@ installed:
 cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
 cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
+cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` type-checks each package, and `pnpm run pack` produces the installable
@@ -65,6 +67,7 @@ version.
 | `tunefun-dsh-mermaid-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-provider-metadata-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-chatgpt-login-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash
@@ -87,4 +90,5 @@ standalone repositories, because the paths inside each commit changed.
 
 - Node.js and pnpm (each package pins its own dependency versions in its lockfile).
 - A DSH build that exposes the `conversation.chat.markdown.fence` slot for the diagram
-  plugins, and the `settings.models.footer` slot for the provider metadata panel.
+  plugins, the `settings.models.footer` slot for the provider metadata panel, and the
+  `settings.models.provider-card` slot for the ChatGPT Plus login panel.
