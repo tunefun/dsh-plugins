@@ -1,6 +1,6 @@
 {
   "name": "@tunefun/dsh-chatgpt-login",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "description": "Sign in to and out of the OpenAI Codex (ChatGPT Plus/Pro) provider from DSH's Models settings.",
   "type": "module",

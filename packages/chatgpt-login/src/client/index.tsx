@@ -538,13 +538,23 @@ export function SidebarUsage({ wide, t, useDocumentViewport }: SidebarUsageProps
     const slotAnchor = host.closest('[data-slot="sidebar.footer.action"]')
     const footerActions = slotAnchor?.parentElement ?? null
     const settingsArea = footerActions?.nextElementSibling ?? null
-    const measure = (): void => {
-      if (!(settingsArea instanceof HTMLElement)) {
-        setAnchor(undefined)
-        return
-      }
-      const account = settingsArea.querySelector('button[aria-haspopup="menu"], button[aria-haspopup="dialog"]')
-      if (!(account instanceof HTMLElement) || account.getClientRects().length === 0) {
+    let observedAccount: HTMLElement | null = null
+    const observer = new ResizeObserver(measure)
+    function findAccount(): HTMLElement | null {
+      if (!(settingsArea instanceof HTMLElement)) return null
+      const candidate = settingsArea.querySelector('button[aria-haspopup="menu"], button[aria-haspopup="dialog"]')
+      return candidate instanceof HTMLElement && candidate.getClientRects().length > 0 ? candidate : null
+    }
+    function observeAccount(account: HTMLElement | null): void {
+      if (account === observedAccount) return
+      if (observedAccount !== null) observer.unobserve(observedAccount)
+      observedAccount = account
+      if (account !== null) observer.observe(account)
+    }
+    function measure(): void {
+      const account = findAccount()
+      observeAccount(account)
+      if (account === null) {
         setAnchor(undefined)
         return
       }
@@ -577,12 +587,20 @@ export function SidebarUsage({ wide, t, useDocumentViewport }: SidebarUsageProps
         ? previous : nextPanel)
     }
     measure()
-    const observer = new ResizeObserver(measure)
-    if (settingsArea instanceof HTMLElement) observer.observe(settingsArea)
     if (footerActions !== null) observer.observe(footerActions)
+    // The update/connection indicator appearing narrows the account trigger
+    // without changing the settings area's own box. Observe the trigger itself
+    // (and the slot's DOM, in case React replaces that trigger) so the quota
+    // button moves to the indicator's left immediately instead of sitting on
+    // the stale right edge until the next viewport resize or usage poll.
+    const mutations = new MutationObserver(measure)
+    if (settingsArea instanceof HTMLElement) {
+      mutations.observe(settingsArea, { childList: true, subtree: true, characterData: true })
+    }
     window.addEventListener('resize', measure)
     return () => {
       observer.disconnect()
+      mutations.disconnect()
       window.removeEventListener('resize', measure)
     }
   }, [visible, open, viewport])
