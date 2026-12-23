@@ -109,6 +109,16 @@
   margin: auto;
   max-width: none !important;
   height: auto;
+  /*
+   * Mermaid measures its HTML labels outside the chat markdown container and
+   * sizes the node box from that measurement. The host's `.markdown` sets
+   * `overflow-wrap: anywhere`, which inherits into foreignObject and lets a long
+   * identifier break mid-word once it sits in the message, so the text grows
+   * taller than the measured box and the extra line is clipped. Reset the
+   * inherited wrap rules to the defaults Mermaid measured against.
+   */
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /*
@@ -227,6 +237,10 @@
   margin: auto;
   max-width: none !important;
   height: auto;
+  /* Same measurement contract as the in-card canvas; the overlay can inherit the
+     same wrap rules from its host container. */
+  overflow-wrap: normal;
+  word-break: normal;
   width: min(
     calc(100% * var(--dsh-mermaid-zoom, 1)),
     calc(var(--dsh-mermaid-natural, 100%) * 3 * var(--dsh-mermaid-zoom, 1))
