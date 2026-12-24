@@ -12,6 +12,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
 | [`packages/markdown-toc`](packages/markdown-toc) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. It opens automatically only when a foreground turn finishes while you’re reading its qualifying final reply. |
+| [`packages/local-installer`](packages/local-installer) | Adds **Plugins → Local install** to archive local `.tgz` / `.tar.gz` packages before handing the archived copy to DSH's native installer, so the original downloads can be removed once the copy is referenced |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
@@ -27,6 +28,7 @@ cd packages/tikz    && pnpm install && pnpm run build
 cd packages/custom-model-metadata-enrich && pnpm install --ignore-scripts && pnpm run build
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
+cd packages/local-installer && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` type-checks each package, and `pnpm run pack` produces the installable
@@ -75,6 +77,7 @@ version.
 | `tunefun-dsh-custom-model-metadata-enrich-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-markdown-toc-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-local-installer-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash
@@ -98,4 +101,5 @@ standalone repositories, because the paths inside each commit changed.
 - Node.js and pnpm (each package pins its own dependency versions in its lockfile).
 - A DSH build that exposes the `conversation.chat.markdown.fence` slot for the diagram
   plugins, the `settings.models.footer` slot for the provider metadata panel, and the
-  `settings.models.provider-card` slot for the ChatGPT Plus login panel.
+  `settings.models.provider-card` slot for the ChatGPT Plus login panel. The local installer
+  needs a DSH release whose Plugins page exposes the `plugins.tab` slot.

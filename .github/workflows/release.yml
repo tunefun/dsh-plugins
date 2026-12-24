@@ -8,6 +8,7 @@ name: release
 #   tunefun-dsh-custom-model-metadata-enrich-<version>.tgz
 #   tunefun-dsh-markdown-toc-<version>.tgz
 #   tunefun-dsh-chatgpt-login-<version>.tgz
+#   tunefun-dsh-local-installer-<version>.tgz
 #   SHA256SUMS
 #
 # The asset names are the only names: no unversioned aliases, so a release holds
@@ -31,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login]
+        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login, packages/local-installer]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,6 +60,10 @@ jobs:
         run: pnpm run check && pnpm run smoke
       - name: Check ChatGPT Plus login
         if: matrix.package == 'packages/chatgpt-login'
+        working-directory: ${{ matrix.package }}
+        run: pnpm run check && pnpm test && pnpm run smoke
+      - name: Check local installer
+        if: matrix.package == 'packages/local-installer'
         working-directory: ${{ matrix.package }}
         run: pnpm run check && pnpm test && pnpm run smoke
       - name: Pack

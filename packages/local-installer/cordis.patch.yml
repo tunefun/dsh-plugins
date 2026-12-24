@@ -1,0 +1,3 @@
+- insert:
+    - id: tunefun-local-installer
+      name: '@tunefun/dsh-local-installer'

@@ -1,0 +1,1 @@
+{"meta":{"title":"Local installer","description":"Keeps the native DSH installation flow and adds one step before it: archiving. DSH records the package path, so moving or deleting the original can break later installs or updates. This plugin passes the archived copy to DSH. Once the copy is referenced, you can remove the original.","detail":"docs/DETAIL.md"}}
