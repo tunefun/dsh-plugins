@@ -8,13 +8,21 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { outlineFor } from './cache'
 import { FloatingButton } from './FloatingButton'
-import { observeHeadings } from './headingObserver'
 import { OutlinePanel, Title as OutlineTitle } from './OutlinePanel'
-import { completedFinalReplies, turnSignal } from './outline'
-import { observeReplies } from './replyObserver'
-import type { ChatState, Cleanup, LocaleKey, Nodes, OutlineData, SessionId, State } from './types'
+import { turnSignal } from './outline'
+import {
+  readAutoCollapse,
+  readSideOpen,
+  subscribeAutoCollapse,
+  writeAutoCollapse,
+  writeSideOpen,
+} from './sidePreference'
+import { closeSidePane, createSidePane, nextSidePaneToken, updateSidePane } from './sidePane'
+import { SidePaneBody } from './SidePaneBody'
+import { SideOutline } from './SideOutline'
+import { createTracker, type Tracker } from './tracker'
+import type { ChatState, Cleanup, LocaleKey, SessionId, State } from './types'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -28,10 +36,16 @@ type ReaderProps = Props & {
   useChat: UseChat
   useDocumentPortal: () => React.ComponentType<React.PropsWithChildren>
 }
-type Tracker = { dispose: Cleanup; onSignal: (signal: string) => void }
+type Variant = 'main' | 'embedded'
+type PaneBinding = {
+  token: string
+  tabId: SidebarRightOpenTab['tabId']
+  host: SidebarRightOpenTab['sessionId']
+}
 
 const h = React.createElement
 const kind = '@tunefun/dsh-markdown-toc:outline'
+const sideKind = '@tunefun/dsh-markdown-toc:side'
 const ns = 'tunefunMarkdownToc'
 const selectNodes = (state: ChatState) => state.nodes
 const selectSignal = (state: ChatState) => turnSignal(state.timeline)
@@ -59,119 +73,14 @@ export function apply(ctx: Context) {
       .filter((tab: SidebarRightOpenTab) => tab.kind === kind && (id === undefined || tab.sessionId === id))
   }
   function close(id?: SessionId) {
-    for (const tab of tabs(id)) bar.closeIn(tab.sessionId, tab.tabId)
+    for (const tab of bar.openTabs
+      .getSnapshot()
+      .filter(
+        (tab: SidebarRightOpenTab) =>
+          (tab.kind === kind || tab.kind === sideKind) && (id === undefined || tab.sessionId === id),
+      ))
+      bar.closeIn(tab.sessionId, tab.tabId)
   }
-
-  function track(id: SessionId, root: HTMLElement, nodes: Nodes, initialSignal: string): Tracker {
-    let outlineData: OutlineData | undefined
-    let selectedRow: HTMLElement | undefined
-    let selectedNode: ReturnType<Nodes['get']>
-    let active = 0
-    let open = tabs(id).length > 0
-    let previousSignal = initialSignal
-    let autoFrame = 0
-    let headingCleanup: Cleanup | undefined
-
-    function stopHighlights() {
-      headingCleanup?.()
-      headingCleanup = undefined
-    }
-    function syncHighlights() {
-      stopHighlights()
-      if (!open || !outlineData?.eligible) return
-      const items = outlineData.items
-      headingCleanup = observeHeadings(root, items, (index) => {
-        active = index
-        if (state?.id === id && state.root === root && 'items' in state) publish({ ...state, active })
-      })
-    }
-    function selectRow(row: HTMLElement | undefined) {
-      if (disposed || bar.mounted.getSnapshot() !== id) return
-      const node = row ? nodes.get(row.dataset.chatNodeKey ?? '') : undefined
-      // Turn lifecycle notifications often leave the visible reply unchanged.
-      if (row === selectedRow && node === selectedNode) return
-      selectedRow = row
-      selectedNode = node
-      stopHighlights()
-      active = 0
-      outlineData = undefined
-      if (!row) {
-        publish(null)
-        return
-      }
-      if (node?.kind !== 'assistant-step') {
-        publish(null)
-        return
-      }
-      // Never parse or show a reply while its final node is still absent.
-      if (node.data.status === 'running' || node.data.finalNode === undefined) {
-        publish({ id, root, row, empty: 'generating' })
-        return
-      }
-      const data = outlineFor(row, node)
-      if (!data.eligible) {
-        publish({ id, root, row, empty: 'empty' })
-        return
-      }
-      outlineData = data
-      publish({ id, root, row, items: data.items, active: 0 })
-      syncHighlights()
-    }
-
-    const replies = observeReplies(root, selectRow)
-    const unwatch = bar.openTabs.subscribe(() => {
-      if (disposed || bar.mounted.getSnapshot() !== id) return
-      const next = tabs(id).length > 0
-      if (next === open) return
-      open = next
-      if (open) syncHighlights()
-      else stopHighlights()
-    })
-
-    function onSignal(next: string) {
-      if (next === previousSignal) return
-      const completed = completedFinalReplies(previousSignal, next)
-      previousSignal = next
-      if (autoFrame) cancelAnimationFrame(autoFrame)
-      autoFrame = requestAnimationFrame(() => {
-        autoFrame = 0
-        if (disposed || bar.mounted.getSnapshot() !== id) return
-        const row = replies.current()
-        if (!row) return
-        // The reply may have just become settled or interrupted. Refresh its
-        // cache once; a later scroll only reuses this result.
-        selectRow(row)
-        const node = nodes.get(row.dataset.chatNodeKey ?? '')
-        if (
-          !completed.length ||
-          !outlineData?.eligible ||
-          node?.kind !== 'assistant-step' ||
-          node.data.status !== 'settled' ||
-          node.data.finalNode === undefined ||
-          !completed.some(({ turn, seq }) => node.data.turn === turn && node.data.finalNode?.seq === seq)
-        ) {
-          return
-        }
-        if (!tabs(id).length) bar.openTab(kind)
-      })
-    }
-
-    return {
-      onSignal,
-      dispose() {
-        if (autoFrame) cancelAnimationFrame(autoFrame)
-        autoFrame = 0
-        stopHighlights()
-        unwatch()
-        replies.dispose()
-        outlineData = undefined
-        selectedRow = undefined
-        selectedNode = undefined
-        if (state?.root === root) publish(null)
-      },
-    }
-  }
-
   const watchTabs = (notify: Cleanup) => bar.openTabs.subscribe(notify)
 
   function Reader({ sessionId, useChat, useDocumentPortal, t }: ReaderProps) {
@@ -184,35 +93,130 @@ export function apply(ctx: Context) {
     const signal = useChat(selectSignal)
     const signalRef = React.useRef(signal)
     signalRef.current = signal
-    const current = React.useSyncExternalStore(subscribe, snapshot)
-    const open = React.useSyncExternalStore(watchTabs, () => tabs(sessionId).length > 0)
+    const [mode, setMode] = React.useState<Variant | null>(null)
+    const [sideState, setSideState] = React.useState<State>(null)
+    const [sideOpen, setSideOpen] = React.useState(false)
+    const sideOpenRef = React.useRef(false)
+    const [sideRoot, setSideRoot] = React.useState<HTMLElement | null>(null)
+    const [sideId, setSideId] = React.useState<SessionId | null>(null)
+    const sideStateRef = React.useRef<State>(null)
+    sideStateRef.current = sideState
+    const [paneBinding, setPaneBinding] = React.useState<PaneBinding | null>(null)
+    const paneRef = React.useRef<PaneBinding | null>(null)
+    const [autoCollapse, setAutoCollapse] = React.useState(true)
+
+    // Embedded conversations must not rerender when the main outline publishes.
+    const current = React.useSyncExternalStore(subscribe, () => (mode === 'main' ? snapshot() : null))
+    const open = React.useSyncExternalStore(watchTabs, () =>
+      mode === 'main' ? tabs(sessionId).length > 0 : false,
+    )
+    const paneOpen = React.useSyncExternalStore(
+      watchTabs,
+      () =>
+        paneBinding !== null &&
+        bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => tab.tabId === paneBinding.tabId),
+    )
+
+    function changeSideOpen(next: boolean, root: HTMLElement) {
+      if (sideOpenRef.current === next) return
+      sideOpenRef.current = next
+      setSideOpen(next)
+      writeSideOpen(root, sessionId, next)
+    }
 
     React.useEffect(() => {
-      const root = marker.current?.closest<HTMLElement>('[data-conversation-scroll]')
-      if (
-        !sessionId ||
-        !root ||
-        root.closest<HTMLElement>('[data-conversation-content]')?.dataset.conversationVariant !== 'main'
-      )
+      const foundRoot = marker.current?.closest<HTMLElement>('[data-conversation-scroll]')
+      const variant = foundRoot?.closest<HTMLElement>('[data-conversation-content]')?.dataset
+        .conversationVariant as Variant | undefined
+      if (!sessionId || !foundRoot || (variant !== 'main' && variant !== 'embedded')) {
+        setMode(null)
         return
-      let release: Tracker | undefined
-      const sync = () => {
-        release?.dispose()
-        release = undefined
-        tracker.current = null
-        if (!disposed && bar.mounted.getSnapshot() === sessionId) {
-          release = track(sessionId, root, nodes, signalRef.current)
-          tracker.current = release
-        }
       }
-      const unsub = bar.mounted.subscribe(sync)
-      sync()
+      const root: HTMLElement = foundRoot
+      setMode(variant)
+      let release: Tracker | undefined
+      let unwatchMounted: Cleanup | undefined
+
+      function clear() {
+        const old = release
+        release = undefined
+        if (old && tracker.current === old) tracker.current = null
+        old?.dispose()
+        if (variant === 'main' && state?.root === root) publish(null)
+      }
+
+      function syncMain() {
+        clear()
+        if (disposed || bar.mounted.getSnapshot() !== sessionId) return
+        release = createTracker({
+          id: sessionId,
+          root,
+          nodes,
+          initialSignal: signalRef.current,
+          isActive: () => !disposed && bar.mounted.getSnapshot() === sessionId,
+          isOpen: () => tabs(sessionId).length > 0,
+          open: () => bar.openTab(kind),
+          publish,
+          subscribeOpen: (notify) => bar.openTabs.subscribe(notify),
+        })
+        tracker.current = release
+      }
+
+      function setupSide() {
+        setPaneBinding(null)
+        paneRef.current = null
+        const saved = readSideOpen(root, sessionId)
+        sideOpenRef.current = saved
+        setSideOpen(saved)
+        setSideRoot(root)
+        setSideId(sessionId)
+        setSideState(null)
+        setAutoCollapse(readAutoCollapse(root))
+        if (disposed) return
+        release = createTracker({
+          id: sessionId,
+          root,
+          nodes,
+          initialSignal: signalRef.current,
+          // A hidden sidebar tab may stay mounted. Do not trigger or paint into it.
+          isActive: () => {
+            if (disposed || !root.isConnected) return false
+            if (paneRef.current) return true
+            const rect = root.getBoundingClientRect()
+            return rect.height > 0 && rect.width > 0
+          },
+          isOpen: () => sideOpenRef.current || paneRef.current !== null,
+          open: () => changeSideOpen(true, root),
+          publish: (value) => {
+            sideStateRef.current = value
+            setSideState(value)
+            const binding = paneRef.current
+            if (binding) updateSidePane(binding.token, value)
+          },
+        })
+        tracker.current = release
+        release.onOpenChange()
+      }
+
+      if (variant === 'main') {
+        unwatchMounted = bar.mounted.subscribe(syncMain)
+        syncMain()
+      } else {
+        setupSide()
+      }
+
       const cleanup = () => {
         if (readers.delete(cleanup)) {
-          unsub()
-          release?.dispose()
-          release = undefined
-          tracker.current = null
+          unwatchMounted?.()
+          if (variant === 'embedded' && paneRef.current) {
+            const binding = paneRef.current
+            paneRef.current = null
+            closeSidePane(binding.token)
+            if (bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => tab.tabId === binding.tabId)) {
+              bar.closeIn(binding.host, binding.tabId)
+            }
+          }
+          clear()
         }
       }
       readers.add(cleanup)
@@ -223,9 +227,87 @@ export function apply(ctx: Context) {
       tracker.current?.onSignal(signal)
     }, [signal])
 
+    React.useEffect(() => {
+      if (mode !== 'embedded' || !sideRoot) return
+      const update = () => setAutoCollapse(readAutoCollapse(sideRoot))
+      update()
+      return subscribeAutoCollapse(update)
+    }, [mode, sideRoot])
+
+    React.useEffect(() => {
+      const binding = paneRef.current
+      if (!binding || paneOpen) return
+      paneRef.current = null
+      closeSidePane(binding.token)
+      setPaneBinding(null)
+      tracker.current?.onOpenChange()
+    }, [paneOpen, paneBinding])
+
+    function reopenSide() {
+      if (!sideRoot || sideId !== sessionId) return
+      changeSideOpen(true, sideRoot)
+      tracker.current?.onOpenChange()
+    }
+    function closeSide() {
+      if (!sideRoot || sideId !== sessionId) return
+      changeSideOpen(false, sideRoot)
+      tracker.current?.onOpenChange()
+    }
+    function jumpSide(el: HTMLElement) {
+      if (!sideRoot || sideId !== sessionId || !el.isConnected || !sideRoot.contains(el)) return
+      sideRoot.scrollTo({
+        top: sideRoot.scrollTop + el.getBoundingClientRect().top - sideRoot.getBoundingClientRect().top - 24,
+        behavior: 'instant',
+      })
+      if (readAutoCollapse(sideRoot)) closeSide()
+    }
+    function toggleAutoCollapse() {
+      if (!sideRoot) return
+      writeAutoCollapse(sideRoot, !readAutoCollapse(sideRoot))
+    }
+    function moveSideToPane() {
+      if (!sideRoot || sideId !== sessionId || paneRef.current) return
+      const host = bar.mounted.getSnapshot()
+      if (!host) return
+      const before = new Set(bar.openTabs.getSnapshot().map((tab: SidebarRightOpenTab) => tab.tabId))
+      const token = nextSidePaneToken()
+      createSidePane(token)
+      updateSidePane(token, sideStateRef.current)
+      try {
+        ;(
+          bar.openTab as unknown as (
+            kind: string,
+            options: { preferNewPane: boolean; params: { token: string } },
+          ) => void
+        )(sideKind, { preferNewPane: true, params: { token } })
+      } catch {
+        closeSidePane(token)
+        return
+      }
+      const opened = bar.openTabs
+        .getSnapshot()
+        .find(
+          (tab: SidebarRightOpenTab) =>
+            tab.kind === sideKind && tab.sessionId === host && !before.has(tab.tabId),
+        )
+      if (!opened) {
+        closeSidePane(token)
+        return
+      }
+      const binding = { token, tabId: opened.tabId, host: opened.sessionId }
+      paneRef.current = binding
+      setPaneBinding(binding)
+      changeSideOpen(false, sideRoot)
+      tracker.current?.onOpenChange()
+    }
+
     const canOpen =
-      !open && current?.id === sessionId && 'items' in current && current.root.contains(marker.current)
-    function reopen() {
+      mode === 'main' &&
+      !open &&
+      current?.id === sessionId &&
+      'items' in current &&
+      current.root.contains(marker.current)
+    function reopenMain() {
       if (
         !disposed &&
         state?.id === sessionId &&
@@ -236,12 +318,40 @@ export function apply(ctx: Context) {
         bar.openTab(kind)
       }
     }
-    return h(
-      React.Fragment,
-      null,
-      h('span', { hidden: true, ref: marker }),
-      canOpen && h(Portal, null, h(FloatingButton, { root: current.root, label: t('open'), reopen })),
-    )
+
+    const children: React.ReactNode[] = [h('span', { key: 'marker', hidden: true, ref: marker })]
+    if (canOpen) {
+      children.push(
+        h(
+          Portal,
+          { key: 'main' },
+          h(FloatingButton, { root: current.root, label: t('open'), reopen: reopenMain }),
+        ),
+      )
+    } else if (mode === 'embedded' && sideRoot && sideId === sessionId) {
+      const value = sideState?.id === sessionId ? sideState : null
+      if (!paneBinding && (sideOpen || (value && 'items' in value))) {
+        children.push(
+          h(
+            Portal,
+            { key: 'side' },
+            h(SideOutline, {
+              root: sideRoot,
+              value,
+              open: sideOpen,
+              t,
+              jump: jumpSide,
+              onOpen: reopenSide,
+              onClose: closeSide,
+              autoCollapse,
+              onToggleAutoCollapse: toggleAutoCollapse,
+              onSplit: moveSideToPane,
+            }),
+          ),
+        )
+      }
+    }
+    return h(React.Fragment, null, ...children)
   }
 
   function Body({ sessionId, t }: Props) {
@@ -264,23 +374,42 @@ export function apply(ctx: Context) {
       zh: {
         title: '回复目录',
         open: '打开目录',
+        close: '关闭目录',
+        autoCollapse: '自动收起',
+        autoCollapseTitle: '跳转标题后自动收起目录',
+        split: '分栏',
+        gone: '对应的侧边对话已关闭或不可用。',
         empty: '当前回复没有可用目录。',
         generating: '当前回复正在生成，完成后可查看目录。',
       },
       en: {
         title: 'Reply outline',
         open: 'Open outline',
+        close: 'Close outline',
+        autoCollapse: 'Auto-close',
+        autoCollapseTitle: 'Close the outline after jumping to a heading',
+        split: 'Split',
+        gone: 'The side conversation for this outline is closed or unavailable.',
         empty: 'No outline for the current reply.',
         generating: 'This reply is still generating. Its outline will be available when it finishes.',
       },
     })
     const t = ctx.locale.bind(ns)
     const unregister = ctx.sidebarRightTabs.register({ id: kind, kind, title: () => t('title') })
+    const unregisterSide = ctx.sidebarRightTabs.register({
+      id: sideKind,
+      kind: sideKind,
+      multiple: true,
+      title: () => t('title'),
+    })
     const body = ctx.slots.inject('sidebar.right.pane.tab', () =>
       ctx.slots.register({ name: 'sidebar.right.pane.tab', key: kind, locale: ns }, Body),
     )
     const title = ctx.slots.inject('sidebar.right.pane.tab.title', () =>
       ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: kind, locale: ns }, OutlineTitle),
+    )
+    const sideBody = ctx.slots.inject('sidebar.right.pane.tab', () =>
+      ctx.slots.register({ name: 'sidebar.right.pane.tab', key: sideKind, locale: ns }, SidePaneBody),
     )
     const reader = ctx.slots.inject('conversation.composer.dock', () =>
       ctx.slots.register({ name: 'conversation.composer.dock', id: kind, locale: ns }, Reader),
@@ -294,6 +423,8 @@ export function apply(ctx: Context) {
       reader()
       title()
       body()
+      sideBody()
+      unregisterSide()
       unregister()
       unregisterLocale()
     }

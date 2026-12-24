@@ -35,4 +35,13 @@ export type EmptyValue = {
 }
 export type State = OutlineValue | EmptyValue | null
 export type Cleanup = () => void
-export type LocaleKey = 'title' | 'open' | 'empty' | 'generating'
+export type LocaleKey =
+  | 'title'
+  | 'open'
+  | 'close'
+  | 'empty'
+  | 'generating'
+  | 'autoCollapse'
+  | 'autoCollapseTitle'
+  | 'split'
+  | 'gone'

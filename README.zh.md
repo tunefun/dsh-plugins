@@ -11,7 +11,7 @@ DeepSeek Harness 插件合集，放在同一个仓库里维护。
 | --- | --- |
 | [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro，并在侧栏底部常驻显示订阅用量 |
-| [`packages/markdown-toc`](packages/markdown-toc/README.zh.md) | 在右侧栏显示 Markdown 长回复的可点击目录。仅当前台会话本轮结束，且正在阅读符合条件的最终回复时自动打开。 |
+| [`packages/markdown-toc`](packages/markdown-toc/README.zh.md) | 在主聊天的右侧栏和嵌入式侧边对话中显示可点击的目录。仅当前台可见对话完成本轮且正在阅读符合条件的最终回复时自动打开。 |
 
 每个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
 `README.zh.md` 中文）。

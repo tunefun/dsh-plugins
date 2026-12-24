@@ -21,8 +21,8 @@ const notify = () => listeners.forEach((fn) => fn())
 const bar = {
   mounted: { getSnapshot: () => sessionId, subscribe: subscribe(mounted) },
   openTabs: { getSnapshot: () => tabs, subscribe: subscribe(listeners) },
-  openTab(kind) {
-    tabs.push({ kind, sessionId, tabId: ++opens })
+  openTab(kind, options = {}) {
+    tabs.push({ kind, sessionId, tabId: ++opens, ...options })
     notify()
   },
   closeIn(id, tabId) {
@@ -50,6 +50,19 @@ const React = {
   Fragment: Symbol('Fragment'),
   createElement: (type, props, ...children) => ({ type, props, children }),
   useRef: (initial) => (hooks[cursor++] ??= { current: initial }),
+  useState(initial) {
+    const i = cursor++
+    const hook = (hooks[i] ??= { value: typeof initial === 'function' ? initial() : initial })
+    return [
+      hook.value,
+      (next) => {
+        const value = typeof next === 'function' ? next(hook.value) : next
+        if (Object.is(value, hook.value)) return
+        hook.value = value
+        dirty = true
+      },
+    ]
+  },
   useLayoutEffect: effect,
   useEffect: effect,
   useSyncExternalStore(subscribe, snapshot) {
@@ -70,7 +83,9 @@ function unmount() {
 }
 
 // A scroll viewport with one visible assistant row and any number of off-screen rows.
-let rows = [],
+let variant = 'main',
+  visibleWidth = 500,
+  rows = [],
   visible,
   scans = 0,
   extractions = 0,
@@ -79,23 +94,29 @@ let rows = [],
 const frames = new Map(),
   events = new Map(),
   observers = new Set()
-const bounds = (top = 0) => ({ top, bottom: top + 600, height: 600 })
+const bounds = (top = 0) => ({ top, bottom: top + 600, height: 600, width: 500, left: 0, right: 500 })
 const marker = { closest: () => root }
 const root = {
   nodeType: 1,
+  isConnected: true,
+  clientWidth: 500,
+  clientLeft: 0,
   scrollTop: 0,
   clientHeight: 600,
   get scrollHeight() {
     return rows.length * 600
   },
-  closest: () => ({ dataset: { conversationVariant: 'main' } }),
+  closest: () => ({ dataset: { conversationVariant: variant } }),
   contains: (el) => el === marker || rows.some((row) => row.contains(el)),
   querySelector: () => null,
   querySelectorAll() {
     scans++
     return [...rows]
   },
-  getBoundingClientRect: () => bounds(),
+  getBoundingClientRect: () => ({ ...bounds(), width: visibleWidth, right: visibleWidth }),
+  scrollTo({ top }) {
+    root.scrollTop = top
+  },
   addEventListener(name, fn) {
     events.set(name, fn)
   },
@@ -137,6 +158,7 @@ function createRow(key, count) {
       return bounds(row.getBoundingClientRect().top + i * 150)
     },
   }))
+  row.headings = headings
   return row
 }
 class Observer {
@@ -182,6 +204,9 @@ function mutate(addedNodes, removedNodes = [], target = root) {
   }
 }
 const source = await readFile(new URL('./lib/client.js', import.meta.url), 'utf8')
+const sessionValues = new Map()
+const localValues = new Map()
+const windowEvents = new Map()
 const browser = {
   __ModuleLoader__: {
     load(module) {
@@ -198,8 +223,32 @@ const browser = {
   cancelAnimationFrame(id) {
     frames.delete(id)
   },
+  sessionStorage: {
+    getItem: (key) => sessionValues.get(key) ?? null,
+    setItem: (key, value) => sessionValues.set(key, String(value)),
+  },
+  localStorage: {
+    getItem: (key) => localValues.get(key) ?? null,
+    setItem: (key, value) => localValues.set(key, String(value)),
+  },
+  addEventListener(name, fn) {
+    windowEvents.set(name, fn)
+  },
+  removeEventListener(name, fn) {
+    if (windowEvents.get(name) === fn) windowEvents.delete(name)
+  },
 }
-root.ownerDocument = { defaultView: browser }
+const documentEvents = new Map()
+const document = {
+  defaultView: browser,
+  addEventListener(name, fn) {
+    documentEvents.set(name, fn)
+  },
+  removeEventListener(name, fn) {
+    if (documentEvents.get(name) === fn) documentEvents.delete(name)
+  },
+}
+root.ownerDocument = document
 runInNewContext(source, { ...browser, window: browser }, { filename: 'lib/client.js' })
 assert.equal(entry.id, '@tunefun/dsh-markdown-toc')
 let externalReact = false
@@ -216,9 +265,10 @@ plugin.apply({
   locale: { register: () => noop, bind: () => (key) => key },
   slots: {
     inject: (_, register) => register(),
-    register({ name }, component) {
-      slots.set(name, component)
-      return () => slots.delete(name)
+    register({ name, key }, component) {
+      const id = key === undefined ? name : `${name}:${key}`
+      slots.set(id, component)
+      return () => slots.delete(id)
     },
   },
   effect(fn) {
@@ -241,6 +291,34 @@ function render() {
   tree.children[0].props.ref.current = marker
   for (const commit of pending.splice(0)) commit()
   return tree.children[1]
+}
+function renderStandalone(type, props) {
+  const outer = { hooks, cursor, pending, dirty }
+  hooks = []
+  cursor = 0
+  pending = []
+  dirty = false
+  const tree = type(props)
+  const el = { hidden: false, style: {} }
+  function attachRefs(node) {
+    if (!node || typeof node !== 'object') return
+    if (node.props?.ref && typeof node.props.ref === 'object') node.props.ref.current = el
+    for (const child of node.children ?? []) attachRefs(child)
+  }
+  attachRefs(tree)
+  for (const commit of pending.splice(0)) commit()
+  const ownHooks = hooks
+  return {
+    tree,
+    el,
+    unmount() {
+      for (const hook of ownHooks) hook.cleanup?.()
+      hooks = outer.hooks
+      cursor = outer.cursor
+      pending = outer.pending
+      dirty = outer.dirty
+    },
+  }
 }
 function flush() {
   for (let i = 0; i < 12; i++) {
@@ -432,11 +510,164 @@ for (let i = 0; i < 512; i++) {
 history('A')
 assert.ok(!render(), 'native layout survives switching sessions')
 assert.equal(opens, 4)
+
+// An embedded side conversation gets its own local drawer, never a native tab.
+const nativeOpens = opens
+const sideKey = '@tunefun/dsh-markdown-toc:side:side-A'
+variant = 'embedded'
+sessionValues.delete(sideKey)
+mount('side-A')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+let sidePortal = render()
+assert.equal(sidePortal.type, 'Portal')
+let sideProps = sidePortal.children[0].props
+assert.equal(sideProps.open, false)
+assert.equal(sideProps.value.items.length, 3)
+assert.equal(opens, nativeOpens, 'side conversation must not open the main outline tab')
+sideProps.onOpen()
+flush()
+let drawer = render()
+assert.equal(drawer.children[0].props.open, true, 'manual open uses the local drawer')
+assert.equal(sessionValues.get(sideKey), '1')
+assert.equal(opens, nativeOpens)
+const renderedDrawer = renderStandalone(drawer.children[0].type, drawer.children[0].props)
+assert.equal(renderedDrawer.tree.type, 'aside')
+assert.equal(renderedDrawer.tree.props['aria-label'], 'title')
+assert.equal(renderedDrawer.el.style.width, '260px', 'side drawer fits the narrow conversation panel')
+assert.equal(renderedDrawer.el.style.left, '228px')
+const actions = renderedDrawer.tree.children[1].children[1]
+assert.equal(actions.children[0].props['aria-pressed'], true)
+assert.equal(actions.children[0].props.title, 'autoCollapseTitle')
+assert.equal(actions.children[1].props['aria-label'], 'split')
+assert.equal(actions.children[2].props['aria-label'], 'close')
+documentEvents.get('keydown')?.({ key: 'Escape' })
+renderedDrawer.unmount()
+flush()
+assert.equal(documentEvents.size, 0, 'side drawer removes its keyboard listener')
+assert.equal(windowEvents.size, 0, 'side drawer removes its resize listener')
+assert.equal(render().children[0].props.open, false, 'Escape closes the side drawer')
+drawer.children[0].props.onClose()
+flush()
+assert.equal(render().children[0].props.open, false, 'close keeps the floating entry')
+assert.equal(sessionValues.get(sideKey), '0')
+
+// The header button toggles whether a side outline closes after heading navigation.
+const autoCollapseKey = '@tunefun/dsh-markdown-toc:auto-collapse'
+render().children[0].props.onOpen()
+flush()
+drawer = render()
+const withToggle = renderStandalone(drawer.children[0].type, drawer.children[0].props)
+const toggle = withToggle.tree.children[1].children[1].children[0]
+toggle.props.onClick()
+withToggle.unmount()
+render()
+flush()
+assert.equal(localValues.get(autoCollapseKey), '0')
+assert.equal(render().children[0].props.autoCollapse, false)
+assert.equal(render().children[0].props.open, true)
+const silentJump = render().children[0].props.value.items[1].el
+render().children[0].props.jump(silentJump)
+flush()
+assert.equal(render().children[0].props.open, true, 'auto-collapse off keeps the drawer after jump')
+assert.equal(sessionValues.get(sideKey), '1')
+render().children[0].props.onToggleAutoCollapse()
+flush()
+assert.equal(render().children[0].props.autoCollapse, true)
+assert.equal(localValues.get(autoCollapseKey), '1')
+render().children[0].props.onClose()
+flush()
+
+setTurn(2, 'open')
+const sideStream = append(2, { length: 1000 })
+assert.ok(!render(), 'a running side reply has no directory entry')
+finish(2, sideStream, { length: 1001 })
+assert.equal(opens, nativeOpens)
+drawer = render()
+assert.equal(drawer.children[0].props.open, true, 'side completion opens its local drawer')
+assert.equal(sessionValues.get(sideKey), '1')
+const sideHeading = drawer.children[0].props.value.items[1].el
+const originalTop = root.scrollTop
+drawer.children[0].props.jump(sideHeading)
+flush()
+assert.ok(root.scrollTop !== originalTop, 'side outline jumps within its own conversation')
+assert.equal(render().children[0].props.open, false, 'jump closes the overlay to reveal the target')
+assert.equal(sessionValues.get(sideKey), '0')
+
+render().children[0].props.onOpen()
+flush()
+assert.equal(sessionValues.get(sideKey), '1')
+mount('side-A')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+assert.equal(render().children[0].props.open, true, 'side drawer open state survives a remount')
+const splitDrawer = render()
+splitDrawer.children[0].props.onSplit()
+flush()
+const sidePaneKind = '@tunefun/dsh-markdown-toc:side'
+const sidePaneTabs = tabs.filter((tab) => tab.kind === sidePaneKind)
+assert.equal(sidePaneTabs.length, 1, 'split action opens one native side-outline tab')
+const sidePaneTab = sidePaneTabs[0]
+assert.equal(sidePaneTab.preferNewPane, true, 'the native tab requests a split pane')
+assert.ok(sidePaneTab.params?.token, 'the native tab receives its own channel token')
+assert.ok(!render(), 'moving to a split pane removes the overlay drawer and its button')
+assert.equal(sessionValues.get(sideKey), '0')
+const sideBody = slots.get(`sidebar.right.pane.tab:${sidePaneKind}`)
+assert.equal(typeof sideBody, 'function')
+const paneProps = {
+  t: (key) => key,
+  useTabInfo: () => ({ tab: { navigation: { params: sidePaneTab.params } } }),
+}
+const paneView = renderStandalone(sideBody, paneProps)
+assert.equal(typeof paneView.tree.type, 'function')
+assert.equal(paneView.tree.props.value.items.length, 3)
+paneView.unmount()
+bar.closeIn(sidePaneTab.sessionId, sidePaneTab.tabId)
+flush()
+assert.equal(render().children[0].props.value.items.length, 3, 'closing the pane restores the floating entry')
+const paneGone = renderStandalone(sideBody, paneProps)
+assert.equal(paneGone.tree.children[0], 'gone', 'closed pane channel no longer exposes DOM references')
+paneGone.unmount()
+render().children[0].props.onClose()
+flush()
+setTurn(3, 'open')
+const hiddenSide = append(3, { length: 1100 })
+visibleWidth = 0
+finish(3, hiddenSide, { length: 1100 })
+assert.ok(!render(), 'hidden side conversation does not auto-open')
+visibleWidth = 500
+flush()
+assert.ok(!render(), 'returning to a completed hidden side reply does not replay the trigger')
+
+// An unmounted side conversation also closes the native pane it owns.
+mount('side-cleanup')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+render().children[0].props.onOpen()
+flush()
+render().children[0].props.onSplit()
+flush()
+const ownedPane = tabs.find((tab) => tab.kind === sidePaneKind)
+assert.ok(ownedPane, 'side conversation requested its own native pane')
+assert.ok(slots.get(`sidebar.right.pane.tab:${sidePaneKind}`), 'side pane body remains registered')
+mount('side-next')
+assert.ok(!tabs.some((tab) => tab.tabId === ownedPane.tabId), 'unmount closes its owned native pane')
+
 events.get('scroll')?.()
 dispose()
 unmount()
 assert.equal(
-  tabs.length + slots.size + observers.size + listeners.size + mounted.size + frames.size + events.size,
+  tabs.length +
+    slots.size +
+    observers.size +
+    listeners.size +
+    mounted.size +
+    frames.size +
+    events.size +
+    windowEvents.size +
+    documentEvents.size,
   0,
 )
-console.log('Markdown TOC smoke passed: completion, history, cache, closed scroll, native layout, teardown')
+console.log(
+  'Markdown TOC smoke passed: completion, history, cache, native layout, side drawer, auto-collapse, split pane, teardown',
+)

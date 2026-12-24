@@ -17,9 +17,10 @@ type Props = {
   value: State
   t: Translate
   jump: (el: HTMLElement) => void
+  style?: React.CSSProperties
 }
 
-export function OutlinePanel({ value, t, jump }: Props) {
+export function OutlinePanel({ value, t, jump, style }: Props) {
   const nav = React.useRef<HTMLElement>(null)
   const active = value && 'items' in value ? value.active : -1
   const row = value?.row
@@ -39,7 +40,7 @@ export function OutlinePanel({ value, t, jump }: Props) {
     return <p style={{ padding: 16, color: 'var(--dsw-alias-label-secondary)' }}>{t(value.empty)}</p>
   }
   return (
-    <nav ref={nav} aria-label={t('title')} className="toc-tunefun">
+    <nav ref={nav} aria-label={t('title')} className="toc-tunefun" style={style}>
       <style>{`
         .toc-tunefun{height:100%;min-height:0;overflow:auto;box-sizing:border-box;padding:12px;overscroll-behavior:contain}
         .toc-tunefun button{display:block;width:100%;box-sizing:border-box;margin:2px 0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);text-align:start;cursor:pointer;font:inherit;font-size:13px;line-height:1.55;overflow-wrap:anywhere;padding:7px 10px}

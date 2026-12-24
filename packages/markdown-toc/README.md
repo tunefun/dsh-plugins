@@ -2,8 +2,10 @@
 
 English | [中文](README.zh.md)
 
-`@tunefun/dsh-markdown-toc` adds a **Reply outline** tab to the right sidebar of
-DeepSeek Harness. Click a heading to jump to it. As you scroll, the outline
+`@tunefun/dsh-markdown-toc` outlines long replies in both the main Chat and
+embedded side conversations in DeepSeek Harness. The main Chat uses a **Reply outline**
+tab in the right sidebar; a side conversation uses a local outline drawer inside
+its own panel. Click a heading to jump to it. As you scroll, the outline
 highlights the section you are reading.
 
 ![A long reply and its outline with the current section highlighted](docs/preview.svg)
@@ -25,12 +27,36 @@ one reply at a time, without combining headings from different turns.
   right edge of Chat to open it. The button is hidden while the tab is open.
 - **Switching replies:** An open outline follows the reply in view. For short
   replies the button disappears and the tab shows an empty state without closing.
-- **Switching sessions:** DSH saves and restores the tab as part of its native
-  sidebar layout. The plugin keeps no separate open flag. It caches outlines
-  in a `WeakMap` keyed by reply elements so the cache does not keep them alive.
+- **Switching sessions:** DSH saves and restores the main tab as part of its
+  native sidebar layout. Side-conversation drawer state is stored by session ID
+  in this window's `sessionStorage` and restored when the conversation remounts.
+  Outlines are cached in a `WeakMap` keyed by reply elements, so the cache does
+  not keep them alive.
 
-The plugin reads the main conversation locally. It does not change messages,
-request a second model response, or add an outline to exported Markdown.
+## Side conversations
+
+Embedded conversations in the right sidebar (subagent chats and sessions dragged
+into the sidebar) are supported too:
+
+- Streaming replies are not parsed. When a visible foreground side conversation
+  completes a turn while you are reading its qualifying final reply, its local
+  outline drawer opens once.
+- Completed history stays closed. Use the floating outline button on that side
+  conversation to open the drawer; close it and reopen it as needed.
+- Clicking a heading jumps within that side conversation. By default the overlay
+  closes to reveal the target; the **Auto-close** button in the drawer header
+  toggles that behavior. With auto-close off, the drawer stays open for further
+  navigation. The preference is saved in this window's `localStorage`. The close
+  button or `Esc` still dismisses the drawer.
+- The **Split** button in the drawer header asks DSH to add a native right-sidebar
+  pane for that side conversation's outline, without leaving the conversation.
+  Closing the pane restores the floating entry. Closing or unmounting the side
+  conversation releases the outline pane it owns.
+- Hidden side-chat tabs never auto-open. Each side conversation owns its entry
+  and drawer, without taking over the main outline tab or sharing its state.
+
+The plugin reads conversations locally. It does not change messages, request a
+second model response, or add an outline to exported Markdown.
 
 ## Performance and cleanup
 
@@ -38,6 +64,11 @@ request a second model response, or add an outline to exported Markdown.
 - `IntersectionObserver` tracks visible replies, so reading-position changes inspect only those candidates rather than querying the whole conversation.
 - Completed replies are cached in a `WeakMap` keyed by their DOM element. Revisiting a reply or reopening the outline reuses that result; short and interrupted replies are cached too.
 - Section tracking stops while the outline is closed. Reply changes, reply removal and plugin unload release observers, listeners, animation frames and references.
+- Side drawers reuse the same on-demand tracker and reply cache, adding position
+  and keyboard listeners only while open and releasing them on close or unload.
+- A split-pane outline follows its side conversation through a temporary
+  per-tab channel. Closing the pane or unmounting the conversation removes the
+  channel and its listeners so no DOM references to the closed chat remain.
 
 ## Install
 
