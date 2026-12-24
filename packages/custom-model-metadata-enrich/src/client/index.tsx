@@ -23,8 +23,8 @@ declare const __PROVIDER_METADATA_CSS__: string
 /** Services this client bundle waits for. */
 export const inject = ['slots', 'locale', 'remote']
 
-const NS = 'tunefun-provider-metadata'
-const STYLE_ID = '@tunefun/dsh-provider-metadata'
+const NS = 'tunefun-custom-model-metadata-enrich'
+const STYLE_ID = '@tunefun/dsh-custom-model-metadata-enrich'
 const SLOT = 'settings.models.footer'
 
 type Translate = (key: LocaleKey) => string
@@ -557,8 +557,8 @@ export function ProviderMetadataPanel(props: PanelProps) {
  * Models page's slot declaration and withdraws the panel with it.
  */
 export function apply(ctx: any): void {
-  ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'provider-metadata: locale')
-  ctx.effect(installStyles, 'provider-metadata: styles')
+  ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'custom-model-metadata-enrich: locale')
+  ctx.effect(installStyles, 'custom-model-metadata-enrich: styles')
 
   const listeners = new Set<() => void>()
   const subscribe = (listener: () => void): (() => void) => {
@@ -575,11 +575,11 @@ export function apply(ctx: any): void {
       if (typeof offSettings === 'function') offSettings()
       if (typeof offAdapters === 'function') offAdapters()
     }
-  }, 'provider-metadata: provider list refresh')
+  }, 'custom-model-metadata-enrich: provider list refresh')
 
   ctx.slots.inject(SLOT, () => ctx.slots.register({
     name: SLOT,
-    id: '@tunefun/dsh-provider-metadata/footer',
+    id: '@tunefun/dsh-custom-model-metadata-enrich/footer',
     order: 20,
     locale: NS,
     inject: () => ({ subscribe }),

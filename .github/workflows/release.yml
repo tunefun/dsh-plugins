@@ -5,7 +5,7 @@ name: release
 #
 # Assets per release:
 #   tunefun-dsh-mermaid-<version>.tgz   tunefun-dsh-tikz-<version>.tgz
-#   tunefun-dsh-provider-metadata-<version>.tgz
+#   tunefun-dsh-custom-model-metadata-enrich-<version>.tgz
 #   tunefun-dsh-markdown-toc-<version>.tgz
 #   tunefun-dsh-chatgpt-login-<version>.tgz
 #   SHA256SUMS
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/provider-metadata, packages/markdown-toc, packages/chatgpt-login]
+        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login]
     steps:
       - uses: actions/checkout@v4
         with:

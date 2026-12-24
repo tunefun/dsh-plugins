@@ -1,0 +1,3 @@
+- insert:
+    - id: custom-model-metadata-enrich
+      name: '@tunefun/dsh-custom-model-metadata-enrich'

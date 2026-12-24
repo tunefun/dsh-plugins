@@ -195,16 +195,16 @@ test('host routes list one user custom provider, preview, and apply only its mod
   apply(ctx)
 
   const plugin = await listen((req, res) => {
-    if (req.method === 'GET' && req.url === '/tunefun-provider-metadata/providers') {
-      routes.get('/tunefun-provider-metadata/providers')(req, res, { principal: { kind: 'owner' } })
+    if (req.method === 'GET' && req.url === '/tunefun-custom-model-metadata-enrich/providers') {
+      routes.get('/tunefun-custom-model-metadata-enrich/providers')(req, res, { principal: { kind: 'owner' } })
       return
     }
-    if (req.method === 'POST' && req.url === '/tunefun-provider-metadata/preview') {
-      void routes.get('/tunefun-provider-metadata/preview')(req, res, { principal: { kind: 'owner' } })
+    if (req.method === 'POST' && req.url === '/tunefun-custom-model-metadata-enrich/preview') {
+      void routes.get('/tunefun-custom-model-metadata-enrich/preview')(req, res, { principal: { kind: 'owner' } })
       return
     }
-    if (req.method === 'POST' && req.url === '/tunefun-provider-metadata/apply') {
-      void routes.get('/tunefun-provider-metadata/apply')(req, res, { principal: { kind: 'owner' } })
+    if (req.method === 'POST' && req.url === '/tunefun-custom-model-metadata-enrich/apply') {
+      void routes.get('/tunefun-custom-model-metadata-enrich/apply')(req, res, { principal: { kind: 'owner' } })
       return
     }
     res.statusCode = 404
@@ -212,7 +212,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
   })
   t.after(() => close(plugin.server))
 
-  const providersResponse = await fetch(`${plugin.origin}/tunefun-provider-metadata/providers`)
+  const providersResponse = await fetch(`${plugin.origin}/tunefun-custom-model-metadata-enrich/providers`)
   assert.equal(providersResponse.status, 200)
   const providersBody = await providersResponse.json()
   assert.equal(providersBody.ok, true)
@@ -220,7 +220,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
   assert.equal(providersBody.providers[1].api, 'openai-completions')
   assert.equal(providersBody.providers[1].modelCount, 2)
 
-  const preview = await post(plugin.origin, '/tunefun-provider-metadata/preview', {
+  const preview = await post(plugin.origin, '/tunefun-custom-model-metadata-enrich/preview', {
     provider: 'volce',
     overwrite: false,
   })
@@ -244,7 +244,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
   assert.equal(requests[0].authorization, 'Bearer test-key')
   assert.equal(requests[0].accept, 'application/json')
 
-  const applied = await post(plugin.origin, '/tunefun-provider-metadata/apply', {
+  const applied = await post(plugin.origin, '/tunefun-custom-model-metadata-enrich/apply', {
     provider: 'volce',
     overwrite: false,
     expectedRevision: preview.body.plan.revision,
@@ -271,7 +271,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
     models: [{ id: 'other-model' }],
   })
 
-  const afterApply = await post(plugin.origin, '/tunefun-provider-metadata/preview', {
+  const afterApply = await post(plugin.origin, '/tunefun-custom-model-metadata-enrich/preview', {
     provider: 'volce',
     overwrite: false,
   })
@@ -282,7 +282,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
   // The endpoint changes between preview and apply: the digest check refuses
   // the old preview even though the settings revision is untouched.
   served = [{ ...sample, name: 'Changed after preview' }]
-  const staleEndpoint = await post(plugin.origin, '/tunefun-provider-metadata/apply', {
+  const staleEndpoint = await post(plugin.origin, '/tunefun-custom-model-metadata-enrich/apply', {
     provider: 'volce',
     overwrite: false,
     expectedRevision: afterApply.body.plan.revision,
@@ -294,7 +294,7 @@ test('host routes list one user custom provider, preview, and apply only its mod
   assert.equal(state.mutateCalls, 1)
 
   state.revision += 1
-  const stale = await post(plugin.origin, '/tunefun-provider-metadata/apply', {
+  const stale = await post(plugin.origin, '/tunefun-custom-model-metadata-enrich/apply', {
     provider: 'volce',
     overwrite: false,
     expectedRevision: afterApply.body.plan.revision,

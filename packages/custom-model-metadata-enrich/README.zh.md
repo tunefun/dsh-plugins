@@ -1,4 +1,4 @@
-# 提供商模型元数据
+# 自定义模型元数据补全
 
 在 DSH 的「设置 → 模型」页面底部增加「补全模型元数据」面板：选择一个已在当前 profile
 中声明的**自定义模型 API** 提供商，从它的 `/v1/models` 读取元数据，预览后补全这个提供商
@@ -64,4 +64,4 @@ pnpm run build
 pnpm test
 ```
 
-已在 DSH `0.3.0-rc.4` 的 Desktop profile 上核对 API。
+已在 DSH `0.3.0-rc.5` 的 Desktop profile 上核对 API。

@@ -9,7 +9,7 @@ DeepSeek Harness plugins, kept together in one repository.
 
 | Package | Capability |
 | --- | --- |
-| [`packages/provider-metadata`](packages/provider-metadata) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
+| [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
 | [`packages/markdown-toc`](packages/markdown-toc) | Adds a clickable outline in the right sidebar. It opens automatically only when a turn finishes in the foreground and you’re reading its qualifying final reply. |
 
@@ -24,7 +24,7 @@ installed:
 ```bash
 cd packages/mermaid && pnpm install && pnpm run build
 cd packages/tikz    && pnpm install && pnpm run build
-cd packages/provider-metadata && pnpm install --ignore-scripts && pnpm run build
+cd packages/custom-model-metadata-enrich && pnpm install --ignore-scripts && pnpm run build
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
 ```
@@ -72,7 +72,7 @@ version.
 | --- | --- |
 | `tunefun-dsh-mermaid-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-tikz-<version>.tgz` | pin this in a profile |
-| `tunefun-dsh-provider-metadata-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-custom-model-metadata-enrich-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-markdown-toc-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |

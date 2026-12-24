@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const PACKAGE = '@tunefun/dsh-provider-metadata'
+const PACKAGE = '@tunefun/dsh-custom-model-metadata-enrich'
 const CLIENT_EXTERNAL = ['react', 'react/jsx-runtime']
 
 /**

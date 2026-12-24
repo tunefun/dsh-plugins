@@ -1,4 +1,4 @@
-# Provider model metadata
+# Custom model metadata enrichment
 
 Adds an **Enrich model metadata** panel at the bottom of **Settings → Models**. Pick one
 **custom model API** provider declared in the current profile, read metadata from its
@@ -82,4 +82,4 @@ pnpm run build
 pnpm test
 ```
 
-Verified against the APIs of DSH `0.3.0-rc.4` in a Desktop profile.
+Verified against the APIs of DSH `0.3.0-rc.5` in a Desktop profile.

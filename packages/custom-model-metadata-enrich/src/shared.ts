@@ -4,7 +4,7 @@
  */
 
 /** HTTP route prefix registered by the Host half. */
-export const ROUTE_PREFIX = '/tunefun-provider-metadata'
+export const ROUTE_PREFIX = '/tunefun-custom-model-metadata-enrich'
 
 /** Route naming the eligible user-declared pi-ai providers. */
 export const PROVIDERS_ROUTE = `${ROUTE_PREFIX}/providers`

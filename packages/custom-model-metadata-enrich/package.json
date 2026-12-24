@@ -1,5 +1,5 @@
 {
-  "name": "@tunefun/dsh-provider-metadata",
+  "name": "@tunefun/dsh-custom-model-metadata-enrich",
   "version": "0.1.0",
   "private": true,
   "description": "Enrich a custom DSH model API provider's configured models from its /v1/models metadata.",

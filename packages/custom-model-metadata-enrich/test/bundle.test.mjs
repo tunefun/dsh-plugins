@@ -19,7 +19,7 @@ test('the client bundle registers its loader factory and exports the footer comp
     if (savedWindow === undefined) delete globalThis.window
     else globalThis.window = savedWindow
   }
-  assert.equal(registration?.id, '@tunefun/dsh-provider-metadata')
+  assert.equal(registration?.id, '@tunefun/dsh-custom-model-metadata-enrich')
   assert.equal(typeof registration?.factory, 'function')
 
   const React = {

@@ -72,7 +72,7 @@ function sendFailure(ctx: any, res: ServerResponse, error: unknown): void {
     return
   }
   try {
-    ctx.logger?.warn?.('provider-metadata: request failed: %s', messageOf(error))
+    ctx.logger?.warn?.('custom-model-metadata-enrich: request failed: %s', messageOf(error))
   } catch {
     // Logging is best-effort; the composed error response is what matters.
   }
@@ -571,7 +571,7 @@ function registerRoutes(webCtx: any, ctx: any): void {
       path: PROVIDERS_ROUTE,
       handler: (req: IncomingMessage, res: ServerResponse, peer: any) => handleProviders(ctx, req, res, peer),
     }),
-    'provider-metadata: GET providers',
+    'custom-model-metadata-enrich: GET providers',
   )
   webCtx.effect(
     () => webCtx.webServer.register({
@@ -580,7 +580,7 @@ function registerRoutes(webCtx: any, ctx: any): void {
       path: PREVIEW_ROUTE,
       handler: (req: IncomingMessage, res: ServerResponse, peer: any) => handlePreview(ctx, req, res, peer),
     }),
-    'provider-metadata: POST preview',
+    'custom-model-metadata-enrich: POST preview',
   )
   webCtx.effect(
     () => webCtx.webServer.register({
@@ -589,7 +589,7 @@ function registerRoutes(webCtx: any, ctx: any): void {
       path: APPLY_ROUTE,
       handler: (req: IncomingMessage, res: ServerResponse, peer: any) => handleApply(ctx, req, res, peer),
     }),
-    'provider-metadata: POST apply',
+    'custom-model-metadata-enrich: POST apply',
   )
 }
 
