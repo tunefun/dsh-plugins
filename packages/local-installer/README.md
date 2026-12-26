@@ -1,6 +1,6 @@
 # Local installer
 
-[English](README.md) | [中文](README.zh.md)
+English | [中文](README.zh.md)
 
 **Installation still uses DSH's native flow.** This plugin adds one step before it: archiving. The archive is then handed to DSH as the local package path, and DSH performs the install checks, dependency handling and plugin activation as usual.
 

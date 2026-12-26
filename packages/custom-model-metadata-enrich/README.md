@@ -1,5 +1,7 @@
 # Custom model metadata enrichment
 
+English | [中文](README.zh.md)
+
 Adds an **Enrich model metadata** panel at the bottom of **Settings → Models**. Pick one
 **custom model API** provider declared in the current profile, read metadata from its
 `/v1/models` endpoint, preview it, then fill in fields on that provider's **already

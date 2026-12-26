@@ -1,16 +1,18 @@
 # dsh-plugins
 
+[English](README.md) | 中文
+
 DeepSeek Harness 插件合集，放在同一个仓库里维护。
 
 | 包 | 代码块 | 渲染方式 |
 | --- | --- | --- |
-| [`packages/mermaid`](packages/mermaid) | ```` ```mermaid ```` | Mermaid 11，在 Web 客户端里渲染 |
-| [`packages/tikz`](packages/tikz) | ```` ```tikz ```` | TikZJax（WebAssembly TeX），在 Host 上编译 |
+| [`packages/mermaid`](packages/mermaid/README.zh.md) | ```` ```mermaid ```` | Mermaid 11，在 Web 客户端里渲染 |
+| [`packages/tikz`](packages/tikz/README.zh.md) | ```` ```tikz ```` | TikZJax（WebAssembly TeX），在 Host 上编译 |
 
 | 包 | 能力 |
 | --- | --- |
-| [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
-| [`packages/chatgpt-login`](packages/chatgpt-login) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro，并在侧栏底部常驻显示订阅用量 |
+| [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich/README.zh.md) | 在「设置 → 模型」底部添加「补全模型元数据」，从自定义模型 API 提供商的 `/v1/models` 补全它已配置模型的字段 |
+| [`packages/chatgpt-login`](packages/chatgpt-login/README.zh.md) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro，并在侧栏底部常驻显示订阅用量 |
 | [`packages/markdown-toc`](packages/markdown-toc/README.zh.md) | 在主聊天的右侧栏和嵌入式侧边对话中显示可点击的目录。回复完成后，通过悬浮目录按钮手动打开。 |
 | [`packages/local-installer`](packages/local-installer/README.zh.md) | 在「插件 → 本地安装」中先归档本地 `.tgz` / `.tar.gz`，再把归档副本交给 DSH 原生安装流程；副本被引用后即可删除原始下载包 |
 

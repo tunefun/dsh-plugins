@@ -1,18 +1,20 @@
 # dsh-plugins
 
+English | [中文](README.zh.md)
+
 DeepSeek Harness plugins, kept together in one repository.
 
 | Package | Fence | Renderer |
 | --- | --- | --- |
-| [`packages/mermaid`](packages/mermaid) | ```` ```mermaid ```` | Mermaid 11, rendered in the Web client |
-| [`packages/tikz`](packages/tikz) | ```` ```tikz ```` | TikZJax (WebAssembly TeX), compiled on the Host |
+| [`packages/mermaid`](packages/mermaid/README.md) | ```` ```mermaid ```` | Mermaid 11, rendered in the Web client |
+| [`packages/tikz`](packages/tikz/README.md) | ```` ```tikz ```` | TikZJax (WebAssembly TeX), compiled on the Host |
 
 | Package | Capability |
 | --- | --- |
-| [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
-| [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
-| [`packages/markdown-toc`](packages/markdown-toc) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. Open them manually from the floating directory button after a reply finishes. |
-| [`packages/local-installer`](packages/local-installer) | Adds **Plugins → Local install** to archive local `.tgz` / `.tar.gz` packages before handing the archived copy to DSH's native installer, so the original downloads can be removed once the copy is referenced |
+| [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich/README.md) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
+| [`packages/chatgpt-login`](packages/chatgpt-login/README.md) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
+| [`packages/markdown-toc`](packages/markdown-toc/README.md) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. Open them manually from the floating directory button after a reply finishes. |
+| [`packages/local-installer`](packages/local-installer/README.md) | Adds **Plugins → Local install** to archive local `.tgz` / `.tar.gz` packages before handing the archived copy to DSH's native installer, so the original downloads can be removed once the copy is referenced |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
