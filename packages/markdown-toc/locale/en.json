@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Markdown TOC",
-    "description": "Navigate long replies in the main Chat and embedded side conversations. Main Chat uses a right-sidebar tab; side conversations use a local drawer. Streaming replies are not parsed or shown. When a foreground turn finishes, the outline opens once if you’re reading its qualifying final reply (over 1,000 non-whitespace characters and at least three visible headings). Use the floating button to reopen after closing. DSH restores the main tab with each session’s layout; side drawers remember their state per session in this window. A side drawer’s Auto-close button controls whether heading jumps dismiss it, and its Split button opens the outline in a native sidebar pane. Closing that pane restores the floating entry. Disable the old personalized outline before enabling this package.",
+    "description": "Navigate long replies in the main Chat and embedded side conversations. Main Chat uses a right-sidebar tab; side conversations use a local drawer. Streaming replies are not parsed or shown, and completion never opens the outline automatically. A qualifying completed reply (over 1,000 non-whitespace characters and at least three visible headings) shows the floating button on the right; click it to open the outline manually. DSH restores the main tab with each session’s layout; side drawers remember their state per session in this window. A side drawer’s Auto-close button controls whether heading jumps dismiss it, and its Split button opens the outline in a native sidebar pane. Closing that pane restores the floating entry. Disable the old personalized outline before enabling this package.",
     "detail": "docs/DETAIL.md"
   }
 }

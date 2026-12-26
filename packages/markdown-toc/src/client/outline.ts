@@ -53,26 +53,3 @@ export function turnSignal(timeline: Timeline): string {
   }
   return JSON.stringify(facts)
 }
-
-function parseTurnSignal(signal: string): TurnFact[] {
-  try {
-    const facts = JSON.parse(signal) as unknown
-    return Array.isArray(facts) ? (facts as TurnFact[]) : []
-  } catch {
-    return []
-  }
-}
-
-/** Only an observed open -> completed Turn closing on this exact final reply qualifies. */
-export function completedFinalReplies(previous: string, current: string) {
-  const before = new Map(parseTurnSignal(previous).map((fact) => [fact.turn, fact]))
-  return parseTurnSignal(current)
-    .filter(
-      (fact) =>
-        fact.status === 'closed' &&
-        fact.reason === 'completed' &&
-        fact.closing !== null &&
-        before.get(fact.turn)?.status === 'open',
-    )
-    .map((fact) => ({ turn: fact.turn, seq: fact.closing as number }))
-}

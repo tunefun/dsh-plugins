@@ -11,7 +11,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | --- | --- |
 | [`packages/custom-model-metadata-enrich`](packages/custom-model-metadata-enrich) | Adds **Settings → Models → Enrich model metadata** to fill one custom model API provider's configured models from its `/v1/models` metadata |
 | [`packages/chatgpt-login`](packages/chatgpt-login) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
-| [`packages/markdown-toc`](packages/markdown-toc) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. It opens automatically only when a foreground turn finishes while you’re reading its qualifying final reply. |
+| [`packages/markdown-toc`](packages/markdown-toc) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. Open them manually from the floating directory button after a reply finishes. |
 | [`packages/local-installer`](packages/local-installer) | Adds **Plugins → Local install** to archive local `.tgz` / `.tar.gz` packages before handing the archived copy to DSH's native installer, so the original downloads can be removed once the copy is referenced |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs

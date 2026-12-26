@@ -155,7 +155,6 @@ export function apply(ctx: Context) {
           initialSignal: signalRef.current,
           isActive: () => !disposed && bar.mounted.getSnapshot() === sessionId,
           isOpen: () => tabs(sessionId).length > 0,
-          open: () => bar.openTab(kind),
           publish,
           subscribeOpen: (notify) => bar.openTabs.subscribe(notify),
         })
@@ -186,7 +185,6 @@ export function apply(ctx: Context) {
             return rect.height > 0 && rect.width > 0
           },
           isOpen: () => sideOpenRef.current || paneRef.current !== null,
-          open: () => changeSideOpen(true, root),
           publish: (value) => {
             sideStateRef.current = value
             setSideState(value)

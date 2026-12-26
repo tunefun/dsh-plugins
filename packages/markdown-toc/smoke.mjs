@@ -447,7 +447,13 @@ assert.equal(extractions, beforeStream, 'no heading extraction during streaming'
 assert.equal(opens, 1)
 assert.ok(!render(), 'no floating button for a running reply')
 finish(2, stream, { length: 1001 })
-assert.equal(opens, 2, 'only a matching completed final reply auto-opens')
+assert.equal(opens, 1, 'completion must not auto-open the main outline')
+assert.equal(tabs.length, 0, 'completion leaves the native tab closed')
+const completedButton = render()
+assert.equal(completedButton.type, 'Portal', 'a completed reply offers the manual entry')
+completedButton.children[0].props.reopen()
+flush()
+assert.equal(opens, 2, 'the user can open a completed reply manually')
 closeTab()
 const afterClose = { scans, extractions, highlights }
 scroll(prior)
@@ -497,7 +503,11 @@ for (const observer of observers) assert.ok(!observer.targets.has(background), '
 setTurn(10, 'open')
 const next = append(10)
 finish(10, next)
-assert.equal(opens, 4, 'a new completed turn may auto-open')
+assert.equal(opens, 3, 'another completed turn also stays closed')
+assert.equal(render().type, 'Portal')
+render().children[0].props.reopen()
+flush()
+assert.equal(opens, 4, 'manual opening still works for the latest reply')
 setTurn(11, 'open')
 const short = append(11)
 finish(11, short, { length: 50 })
@@ -584,7 +594,13 @@ assert.ok(!render(), 'a running side reply has no directory entry')
 finish(2, sideStream, { length: 1001 })
 assert.equal(opens, nativeOpens)
 drawer = render()
-assert.equal(drawer.children[0].props.open, true, 'side completion opens its local drawer')
+assert.equal(drawer.type, 'Portal', 'completed side reply offers the manual entry')
+assert.equal(drawer.children[0].props.open, false, 'side completion does not open the drawer')
+assert.equal(sessionValues.get(sideKey), '0')
+drawer.children[0].props.onOpen()
+flush()
+drawer = render()
+assert.equal(drawer.children[0].props.open, true, 'manual open works after side completion')
 assert.equal(sessionValues.get(sideKey), '1')
 const sideHeading = drawer.children[0].props.value.items[1].el
 const originalTop = root.scrollTop
@@ -634,10 +650,14 @@ setTurn(3, 'open')
 const hiddenSide = append(3, { length: 1100 })
 visibleWidth = 0
 finish(3, hiddenSide, { length: 1100 })
-assert.ok(!render(), 'hidden side conversation does not auto-open')
+assert.ok(!render(), 'hidden side conversation has no visible entry')
 visibleWidth = 500
+visible = undefined
 flush()
-assert.ok(!render(), 'returning to a completed hidden side reply does not replay the trigger')
+scroll(hiddenSide)
+const completedSide = render()
+assert.equal(completedSide.type, 'Portal', 'completed side reply is available once visible')
+assert.equal(completedSide.children[0].props.open, false, 'visibility does not auto-open the side drawer')
 
 // An unmounted side conversation also closes the native pane it owns.
 mount('side-cleanup')
@@ -669,5 +689,5 @@ assert.equal(
   0,
 )
 console.log(
-  'Markdown TOC smoke passed: completion, history, cache, native layout, side drawer, auto-collapse, split pane, teardown',
+  'Markdown TOC smoke passed: manual-only opening, history, cache, native layout, side drawer, auto-collapse, split pane, teardown',
 )
