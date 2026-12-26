@@ -176,6 +176,62 @@ function intrinsicWidth(svg: string): number | null {
   return parts.length === 4 && width !== undefined && Number.isFinite(width) && width > 0 ? width : null
 }
 
+/** One finished render, remembered so revisiting a session does not redraw it. */
+interface CachedSvg {
+  /** The Mermaid render id the markup was produced with. */
+  readonly id: string
+  /** The SVG markup, ids included. */
+  readonly svg: string
+  /** The diagram's natural width in CSS pixels, when the markup names one. */
+  readonly natural: number | null
+}
+
+/**
+ * Finished SVGs by theme revision and source text. Switching sessions unmounts
+ * every card and mounts it again, so without this a revisit redraws every diagram
+ * from scratch. Entries are bounded in count and in characters so a long session
+ * cannot keep the page's memory growing; the oldest entry goes first.
+ */
+const svgCache = new Map<string, CachedSvg>()
+let svgCacheChars = 0
+const SVG_CACHE_ENTRIES = 64
+const SVG_CACHE_CHARS = 4_000_000
+
+/**
+ * Look up one remembered diagram and mark it as recently used.
+ * @param key - theme revision plus source text.
+ * @returns the entry, or undefined when absent.
+ */
+function cacheGet(key: string): CachedSvg | undefined {
+  const hit = svgCache.get(key)
+  if (hit === undefined) return undefined
+  svgCache.delete(key)
+  svgCache.set(key, hit)
+  return hit
+}
+
+/**
+ * Remember one finished diagram, evicting the oldest entries over the budget.
+ * @param key - theme revision plus source text.
+ * @param entry - the markup and its natural width.
+ */
+function cachePut(key: string, entry: CachedSvg): void {
+  const old = svgCache.get(key)
+  if (old !== undefined) {
+    svgCacheChars -= old.svg.length
+    svgCache.delete(key)
+  }
+  svgCache.set(key, entry)
+  svgCacheChars += entry.svg.length
+  while (svgCache.size > SVG_CACHE_ENTRIES || svgCacheChars > SVG_CACHE_CHARS) {
+    const first = svgCache.keys().next()
+    if (first.done === true) break
+    const evicted = svgCache.get(first.value)
+    svgCache.delete(first.value)
+    if (evicted !== undefined) svgCacheChars -= evicted.svg.length
+  }
+}
+
 /**
  * Scale variables shared by the in-card canvas and the full-screen viewer.
  * @param zoom - current scale percentage.
@@ -484,17 +540,50 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
   const [copyState, setCopyState] = useState<CopyState>(null)
   const copyTimer = useRef<number>(0)
   const canvas = useRef<HTMLDivElement | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
+  // Rendering is deferred until the card comes near the viewport: a switched-to
+  // session can hold dozens of fences, and drawing all of them at once is what
+  // keeps the transcript from appearing.
+  const [near, setNear] = useState(false)
   const { zoom, step, reset } = useCenteredZoom(canvas)
   const renderId = useMemo(() => `dsh-mermaid-${++renderSequence}`, [])
 
   useEffect(() => {
+    if (near) return undefined
+    const element = card.current
+    if (element === null) return undefined
+    if (typeof IntersectionObserver !== 'function') {
+      setNear(true)
+      return undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(entry => entry.isIntersecting)) setNear(true)
+    }, { rootMargin: '400px 0px' })
+    observer.observe(element)
+    return () => { observer.disconnect() }
+  }, [near])
+
+  useEffect(() => {
+    if (!near) return undefined
     let cancelled = false
+    const key = `${revision}\u0000${code}`
+    const hit = cacheGet(key)
+    if (hit !== undefined) {
+      // The cached markup still names the id it was rendered with; rekey it to
+      // this card so two copies of one diagram do not share an element id.
+      const svg = hit.id === renderId ? hit.svg : hit.svg.replaceAll(hit.id, renderId)
+      setState({ svg, natural: hit.natural, failed: false, message: '' })
+      syncViewer(renderId, svg)
+      return undefined
+    }
     const palette = readPalette()
     loadRenderer()
       .then(module => module.render({ id: renderId, code, variables: palette.variables }))
       .then((svg) => {
         if (cancelled) return
-        setState({ svg, natural: intrinsicWidth(svg), failed: false, message: '' })
+        const natural = intrinsicWidth(svg)
+        cachePut(key, { id: renderId, svg, natural })
+        setState({ svg, natural, failed: false, message: '' })
         syncViewer(renderId, svg)
       })
       .catch((error: unknown) => {
@@ -508,7 +597,7 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
       // A cancelled or failed render can leave Mermaid's measuring node behind.
       document.getElementById(`d${renderId}`)?.remove()
     }
-  }, [code, revision, renderId])
+  }, [near, code, revision, renderId])
 
   // An expanded card cannot outlive its own fence: closing it with the row.
   useEffect(() => () => {
@@ -557,7 +646,7 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
     : h('div', { className: `${styles.canvas} ${styles.status}` }, translate('rendering'))
   return h(
     'div',
-    { className: styles.card },
+    { className: styles.card, ref: card },
     h(
       'div',
       { className: styles.banner },
