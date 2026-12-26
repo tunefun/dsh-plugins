@@ -10,6 +10,7 @@ import type {
   ArchiveRow,
   ArchiveSaved,
   LocalSource,
+  PruneResult,
 } from './shared.ts'
 
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
@@ -220,5 +221,28 @@ export class Archive {
     await unlink(path).catch((error: unknown) => { if (errorCode(error) !== 'ENOENT') throw error })
     if (names.delete(id)) await atomicWrite(this.index, JSON.stringify(Object.fromEntries(names), null, 2))
     return { id }
+  }
+
+  /**
+   * After a verified install makes this archive active, remove other
+   * unreferenced copies of the same package. The active target and every copy
+   * still referenced by a profile dependency are kept.
+   */
+  async prune(id: string): Promise<PruneResult> {
+    const target = await this.check(id)
+    const active = (await this.sources()).some(row => relative(target.path, row.path) === '')
+    if (!active) return { removed: [], failed: [] }
+    const listing = await this.list()
+    const superseded = listing.archives.filter(row =>
+      row.id !== target.id && row.name === target.name && !row.active && !row.error)
+    const removed: string[] = []
+    const failed: string[] = []
+    for (const row of superseded) {
+      try {
+        await this.remove(row.id)
+        removed.push(row.id)
+      } catch { failed.push(row.id) }
+    }
+    return { removed, failed }
   }
 }

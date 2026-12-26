@@ -93,6 +93,32 @@ test('versions coexist and only unreferenced copies can be removed', async t => 
   await assert.rejects(archive.remove(second.id), /inUse/)
 })
 
+test('prune removes superseded archives of the installed package only', async t => {
+  const { archive, bytes, pack, saveDependencies, dir } = await setup(t)
+  const first = await archive.save(bytes, name, 'plugin-1.tgz')
+  const second = await archive.save(await pack('2.0.0'), name, 'plugin-2.tgz')
+  const third = await archive.save(await pack('3.0.0'), name, 'plugin-3.tgz')
+  const otherDir = join(dir, 'other')
+  await mkdir(join(otherDir, 'package'), { recursive: true })
+  await writeFile(join(otherDir, 'package/package.json'), JSON.stringify({ name: '@example/other', version: '1.0.0', dsh: { bundle: { patch: './patch.yml' } } }))
+  await create({ cwd: otherDir, file: join(dir, 'other.tgz'), gzip: true }, ['package/package.json'])
+  const other = await archive.save(await readFile(join(dir, 'other.tgz')), '@example/other', 'other.tgz')
+  await saveDependencies({ [name]: 'file:' + (await archive.check(second.id)).path })
+
+  const result = await archive.prune(second.id)
+  assert.deepEqual([...result.removed].sort(), [first.id, third.id].sort())
+  assert.deepEqual(result.failed, [])
+  const remaining = await archive.list()
+  assert.deepEqual(remaining.archives.map(row => row.id).sort(), [second.id, other.id].sort())
+  assert.equal(remaining.archives.find(row => row.id === second.id).active, true)
+  assert.equal(remaining.archives.find(row => row.id === other.id).active, false)
+
+  // A copy that has not become active is never used as the cleanup target.
+  const fourth = await archive.save(await pack('4.0.0'), name, 'plugin-4.tgz')
+  assert.deepEqual(await archive.prune(fourth.id), { removed: [], failed: [] })
+  assert.ok((await archive.list()).archives.some(row => row.id === fourth.id))
+})
+
 test('corruption, loss and recovery', async t => {
   const { archive, bytes, saveDependencies } = await setup(t)
   const { id } = await archive.save(bytes)

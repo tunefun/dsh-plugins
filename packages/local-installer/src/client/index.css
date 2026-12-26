@@ -25,7 +25,25 @@
 .tf-local .primary:enabled:hover{opacity:.88}
 .tf-local button:disabled{opacity:.55;cursor:default}
 .tf-local .primary{color:var(--dsw-alias-bg-base);background:var(--dsw-alias-label-primary)}
-.tf-local .review{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l3);border-radius:12px;padding:16px;margin:14px 0}
 .tf-local .error{color:var(--dsw-alias-state-error-primary)}
 .tf-local .status{color:var(--dsw-alias-state-business-primary)}
 .tf-local progress{width:100%}
+
+/* Centered modal in the top layer of the document; uses only host theme tokens. */
+.tf-local.tf-modal-layer{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;width:100%;height:auto;max-height:none;margin:0;padding:24px;overflow:visible;box-sizing:border-box}
+.tf-modal-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:tf-modal-in var(--ds-transition-duration,.15s) var(--ds-ease-in-out,ease)}
+.tf-local .tf-dialog{box-sizing:border-box;position:relative;z-index:1;display:flex;flex-direction:column;gap:20px;width:min(440px,100%);max-height:100%;padding:0 0 24px;overflow:auto;border:0;border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);animation:tf-modal-in var(--ds-transition-duration,.15s) var(--ds-ease-in-out,ease);color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.55}
+.tf-dialog:focus{outline:none}
+.tf-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:22px 24px 0}
+.tf-dialog-header h2{margin:0;font-size:16px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.tf-local .tf-dialog-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;cursor:pointer;color:var(--dsw-alias-label-secondary)}
+.tf-dialog-body{display:flex;flex-direction:column;min-width:0;gap:4px;padding:0 24px}
+.tf-dialog-body p{margin:0}
+.tf-dialog-body .tf-dialog-package{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.tf-dialog-package strong{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.tf-dialog-body small{display:block;margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.tf-dialog-body progress{width:100%;margin-top:8px}
+.tf-dialog-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:0 24px}
+.tf-local .tf-dialog-footer button{padding:8px 16px;font-size:14px}
+@keyframes tf-modal-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tf-modal-mask,.tf-local .tf-dialog{animation:none}}

@@ -99,7 +99,7 @@ assert.equal(typeof definition.factory, 'function')
 
 const sharedRequire = createRequire(fileURLToPath(new URL('./package.json', import.meta.url)))
 const client = definition.factory(id => {
-  if (id === 'react' || id === 'react/jsx-runtime') return sharedRequire(id)
+  if (id === 'react' || id === 'react/jsx-runtime' || id === 'react-dom') return sharedRequire(id)
   throw new Error(`smoke: unexpected shared module request: ${id}`)
 })
 assert.equal(typeof client.apply, 'function')

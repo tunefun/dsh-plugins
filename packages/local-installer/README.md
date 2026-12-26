@@ -14,10 +14,12 @@ The **Local install** tab under **Plugins** copies the package into the current 
 
 ## Usage
 
-1. Open **Plugins → Local install**. Choose or drop a trusted `.tgz` or `.tar.gz`, then select **Archive and preview**.
-   - Already installed local packages appear under **Depends on original files**. Select **Archive and preview** on that row to migrate them without picking the file again.
-2. Check the package name, version and SHA-256. Select **Continue in DSH** to open the Plugins page's native install dialog for the archived file. Installation can enable the plugin and replace an existing version; review the trust warning and package source first. A hash identifies the file, not its publisher.
-3. Finish the installation in DSH, then return and select **Refresh and verify**. The copy becomes **Referenced** only when the profile dependency resolves to that verified archive. If installation was cancelled or failed, keep the original file.
+1. Open **Plugins → Local install**. Choose or drop a trusted `.tgz` or `.tar.gz`. The package is archived automatically and, once verified, the Plugins page's native install dialog opens for the archived copy. There is no separate preview button or local confirmation dialog.
+   - Already installed local packages appear under **Depends on original files**. Select **Archive and install** on that row to archive it and open the same native install dialog without picking the file again.
+2. Confirm the installation in DSH's own dialog. Installation can enable the plugin and replace an existing version; review the package source first. A hash identifies the file, not its publisher, and is verified automatically before handoff. Unused archives in history can be installed again with **Install version**; the same automatic hash check runs first.
+3. When the native install dialog closes, the page checks the profile automatically and shows whether the copy is **Referenced**. If installation was cancelled or failed, the result stays unconfirmed; keep the original file. **Check again** is available if the profile changed later.
+
+Archive progress, delete confirmation, errors and verification results appear in a centered modal dialog using the host theme. Installation confirmation is DSH's native dialog, not a duplicate dialog from this plugin. Once that dialog closes, the page verifies the profile automatically and shows the result without a manual refresh. Escape or the backdrop dismisses a dialog when no operation is running, and focus returns to the control that opened it.
 
 The native install dialog may ask about replacing an existing plugin, compatibility or build scripts. Those decisions and messages are owned by DSH; this plugin does not bypass them. The plugin row and its page never install a package directly.
 
@@ -29,7 +31,7 @@ Copies live in `tunefun-local-installer/archives/` inside the current profile. T
 - SHA-256 is also the stable archive identity. Archives created by versions before 0.2 used the hash as the filename; already referenced legacy paths are kept as-is.
 - `tunefun-local-installer/names.json` maps content identities to filenames. Keep the whole `tunefun-local-installer` directory, including this index, even if you disable the plugin.
 - Expand **File details** on an archive to see its full path and SHA-256. **Unused** archives can be installed again from history or deleted after confirming; archives that a profile dependency still references cannot be deleted. Missing or corrupt copies can be restored by choosing the same original package again.
-- Archives are not deleted automatically. Remove any unneeded **Unused** copies manually when no installation is running.
+- After an installation is verified and the new archive becomes **Referenced**, archived copies of the same package that are no longer referenced are deleted automatically, including the replaced version. The active copy and archives referenced by other dependencies are never removed. Copies left by cancelled or failed installations, and unrelated packages, stay in history until you remove them manually when no installation is running.
 
 There is no additional compressed-size, unpacked-size or entry-count limit in the plugin. Archive validation is limited by available memory and disk space. Only local packages with a `package/` tar layout, a `dsh.bundle.patch` declaration and a valid package name/version are accepted. The plugin only discovers `file:` dependencies ending in `.tgz` or `.tar.gz`; relative paths are resolved from the profile directory.
 

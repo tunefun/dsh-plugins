@@ -42,6 +42,12 @@ export interface ArchiveListing {
   archives: ArchiveRow[]
 }
 
+/** Result of removing archived copies of a package superseded by a verified install. */
+export interface PruneResult {
+  removed: string[]
+  failed: string[]
+}
+
 /** Native DSH install target passed to the Plugins page. */
 export interface InstallTarget {
   spec: string
@@ -50,7 +56,7 @@ export interface InstallTarget {
 }
 
 /** Actions accepted by the Host route (sent in `x-tunefun-action`). */
-export type ArchiveAction = 'upload' | 'list' | 'check' | 'migrate' | 'remove'
+export type ArchiveAction = 'upload' | 'list' | 'check' | 'migrate' | 'remove' | 'prune'
 
 /** Stable error codes returned by the Host route. */
 export type ArchiveErrorCode =

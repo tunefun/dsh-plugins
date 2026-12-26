@@ -50,7 +50,7 @@ async function buildClient() {
     legalComments: 'none',
     charset: 'utf8',
     minify: true,
-    external: ['react', 'react/jsx-runtime'],
+    external: ['react', 'react/jsx-runtime', 'react-dom'],
     define: { 'process.env.NODE_ENV': '"production"' },
     jsx: 'automatic',
   })

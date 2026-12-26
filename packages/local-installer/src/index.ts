@@ -69,7 +69,7 @@ export function apply(ctx: HostContext): void {
           return send(200, await archive.save(await body(req), undefined, decodeURIComponent(original)))
         }
         if (action === 'list') return send(200, await archive.list())
-        if (!['check', 'migrate', 'remove'].includes(action)) return send(400, { error: 'invalid' })
+        if (!['check', 'migrate', 'remove', 'prune'].includes(action)) return send(400, { error: 'invalid' })
         const target = (await body(req)).toString()
         return send(200, await archive[action as Exclude<ArchiveAction, 'upload' | 'list'>](target))
       } catch (error) {
