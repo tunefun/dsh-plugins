@@ -32,8 +32,9 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
   close. Focus returns to the fence afterwards.
 - Scale starts from the smaller of the fitted width and the diagram's natural
   width in the card, so a small diagram is never blown up to fill the message.
-  The viewer uses the window instead, bounded at three times the diagram's
-  natural size so a two-node diagram cannot fill a wide screen.
+  The viewer uses that same fitted width as its 100 % and opens at the card's
+  current zoom, so a percentage means the same size in both places; the window
+  only adds room to pan.
 - While a reply is still streaming the fence keeps showing its source, because a
   half-written diagram body is not parseable. Empty fences do the same.
 - A block Mermaid cannot parse shows a localized error line above its source,

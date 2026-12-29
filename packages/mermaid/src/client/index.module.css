@@ -241,8 +241,10 @@
      same wrap rules from its host container. */
   overflow-wrap: normal;
   word-break: normal;
-  width: min(
-    calc(100% * var(--dsh-mermaid-zoom, 1)),
-    calc(var(--dsh-mermaid-natural, 100%) * 3 * var(--dsh-mermaid-zoom, 1))
-  );
+  /*
+   * The same 100 % as the card: the fitted width the card opened the viewer
+   * with. The window only adds room to pan; a percentage means the same size
+   * in both places.
+   */
+  width: calc(var(--dsh-mermaid-base, 100%) * var(--dsh-mermaid-zoom, 1));
 }

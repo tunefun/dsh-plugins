@@ -240,14 +240,32 @@ function cachePut(key: string, entry: CachedSvg): void {
  * Scale variables shared by the in-card canvas and the full-screen viewer.
  * @param zoom - current scale percentage.
  * @param natural - the diagram's natural width, when known.
+ * @param base - the width 100 % means in the viewer (the card's fitted width).
  * @returns the inline style carrying both custom properties.
  */
-function zoomStyle(zoom: ZoomStep, natural: number | null): CSSProperties {
+function zoomStyle(zoom: ZoomStep, natural: number | null, base?: number): CSSProperties {
   const style: Record<string, string | number> = { '--dsh-mermaid-zoom': zoom / FIT_ZOOM }
   if (natural !== null) style['--dsh-mermaid-natural'] = `${natural}px`
+  if (base !== undefined) style['--dsh-mermaid-base'] = `${base}px`
   // Custom properties are not part of CSSProperties; the cast keeps the object
   // shape checked while React still forwards `--*` keys.
   return style as CSSProperties
+}
+
+/**
+ * The width a card shows its diagram at 100 %: the canvas's content width,
+ * capped by the diagram's natural width. The viewer takes this same number as
+ * its 100 %, so a percentage means the same visual size in both places.
+ * @param canvas - the card's canvas element.
+ * @param natural - the diagram's natural width in CSS pixels, when known.
+ * @returns the fitted width in CSS pixels.
+ */
+function fittedWidth(canvas: HTMLElement, natural: number | null): number {
+  const style = getComputedStyle(canvas)
+  const inner = canvas.clientWidth
+    - (Number.parseFloat(style.paddingLeft) || 0)
+    - (Number.parseFloat(style.paddingRight) || 0)
+  return natural === null ? inner : Math.min(inner, natural)
 }
 
 /**
@@ -277,6 +295,13 @@ interface ViewerValue {
   readonly owner: string
   /** The SVG markup to show. */
   readonly svg: string
+  /**
+   * The width 100 % means in the viewer: the card's fitted width. Sharing the
+   * card's base keeps a percentage the same size in both surfaces.
+   */
+  readonly base: number
+  /** The card's zoom when it opened the viewer; the viewer starts there. */
+  readonly zoom: ZoomStep
 }
 
 /**
@@ -300,9 +325,11 @@ function setViewer(next: ViewerValue | null): void {
  * Open the full-screen viewer over one fence's markup.
  * @param owner - the owning fence's render id.
  * @param svg - the markup to show.
+ * @param base - the card's fitted width in CSS pixels: the viewer's 100 %.
+ * @param zoom - the card's current scale, carried into the viewer.
  */
-function openViewer(owner: string, svg: string): void {
-  setViewer({ owner, svg })
+function openViewer(owner: string, svg: string, base: number, zoom: ZoomStep): void {
+  setViewer({ owner, svg, base, zoom })
 }
 
 /** Close the full-screen viewer. */
@@ -317,7 +344,7 @@ function closeViewer(): void {
  */
 function syncViewer(owner: string, svg: string): void {
   if (viewerValue === null || viewerValue.owner !== owner || viewerValue.svg === svg) return
-  setViewer({ owner, svg })
+  setViewer({ ...viewerValue, svg })
 }
 
 /** Observable value of the expanded diagram, read by the overlay entry. */
@@ -336,9 +363,13 @@ const viewerSource: HostObservable<ViewerValue | null> = {
  */
 const noThemeHook = (() => 0) as unknown as FenceLayerProps['useTheme']
 
-/** Viewing scale state shared by the in-card canvas and the full-screen viewer. */
-function useZoom(): { zoom: ZoomStep; step: (direction: ZoomDirection) => void; reset: () => void } {
-  const [zoom, setZoom] = useState<ZoomStep>(FIT_ZOOM)
+/**
+ * Viewing scale state shared by the in-card canvas and the full-screen viewer.
+ * @param initial - scale to start at (the viewer opens at the card's scale).
+ * @returns the current scale, a step callback, and a reset.
+ */
+function useZoom(initial: ZoomStep = FIT_ZOOM): { zoom: ZoomStep; step: (direction: ZoomDirection) => void; reset: () => void } {
+  const [zoom, setZoom] = useState<ZoomStep>(initial)
   const step = useCallback((direction: ZoomDirection) => {
     setZoom((current) => {
       const index = ZOOM_STEPS.indexOf(current) + direction
@@ -384,14 +415,15 @@ function useWheelZoom<E extends HTMLElement>(
  * top-left corner; here the middle stays under the reader. A reset leaves the
  * surface at its fitted size with no scroll.
  * @param ref - the scroll surface that shows the diagram.
+ * @param initial - scale to start at, before any wheel or button movement.
  * @returns the current scale, a centred step, and a reset.
  */
-function useCenteredZoom<E extends HTMLElement>(ref: RefObject<E | null>): {
+function useCenteredZoom<E extends HTMLElement>(ref: RefObject<E | null>, initial?: ZoomStep): {
   zoom: ZoomStep
   step: (direction: ZoomDirection) => void
   reset: () => void
 } {
-  const { zoom, step, reset } = useZoom()
+  const { zoom, step, reset } = useZoom(initial)
   const pending = useRef<{ x: number; y: number } | null>(null)
 
   const centre = useCallback(() => {
@@ -621,8 +653,13 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
   }, [code])
 
   const onExpand = useCallback(() => {
-    if (state.svg !== null) openViewer(renderId, state.svg)
-  }, [renderId, state.svg])
+    if (state.svg === null) return
+    const element = canvas.current
+    let base = state.natural ?? 0
+    if (element !== null) base = fittedWidth(element, state.natural)
+    if (!(base > 0)) base = window.innerWidth
+    openViewer(renderId, state.svg, base, zoom)
+  }, [renderId, state.svg, state.natural, zoom])
 
   if (state.failed) {
     const error = h(
@@ -733,7 +770,7 @@ function zoomControls(
 function MermaidViewer({ useViewer, t }: ViewerProps): ReactNode {
   const viewer = useViewer((value: ViewerValue | null) => value)
   if (viewer === null) return null
-  return h(ViewerDialog, { svg: viewer.svg, translate: t })
+  return h(ViewerDialog, { svg: viewer.svg, translate: t, base: viewer.base, initialZoom: viewer.zoom })
 }
 
 /** Props of the full-screen dialog itself. */
@@ -742,6 +779,10 @@ interface ViewerDialogProps {
   readonly svg: string
   /** Translate seat of this plugin's namespace. */
   readonly translate: Translate
+  /** The width 100 % means: the card's fitted width. */
+  readonly base: number
+  /** Scale to start at: the card's zoom when it opened the viewer. */
+  readonly initialZoom: ZoomStep
 }
 
 /** One drag in progress, in client coordinates plus the scroll origin. */
@@ -758,15 +799,14 @@ interface DragOrigin {
  * @param props - the markup to show and the translate seat.
  * @returns the overlay layer.
  */
-function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
+function ViewerDialog({ svg, translate, base, initialZoom }: ViewerDialogProps): ReactNode {
   const [dragging, setDragging] = useState(false)
-  const natural = useMemo(() => intrinsicWidth(svg), [svg])
   const body = useRef<HTMLDivElement | null>(null)
   const panel = useRef<HTMLDivElement | null>(null)
   const closeButton = useRef<HTMLButtonElement | null>(null)
   const drag = useRef<DragOrigin | null>(null)
   const opener = useRef<Element | null>(null)
-  const { zoom, step, reset } = useCenteredZoom(body)
+  const { zoom, step, reset } = useCenteredZoom(body, initialZoom)
 
   useWheelZoom(body, step, true)
 
@@ -879,7 +919,7 @@ function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
         className: styles.viewerBody,
         'data-dragging': dragging ? 'true' : 'false',
         'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
-        style: zoomStyle(zoom, natural),
+        style: zoomStyle(zoom, null, base),
         onPointerDown,
         onPointerMove,
         onPointerUp: endDrag,
