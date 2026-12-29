@@ -21,7 +21,7 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
   action. The card shows `Rendering diagram…` while the Mermaid chunk loads.
 - The banner carries zoom controls (`− 100% +`, then `Fit` once the scale leaves
   100 %) and a `Full screen` action. A diagram is fitted to the message width by
-  default; steps run from 50 % (shrink) to 300 % (enlarge) and scale the vector
+  default; steps run from 25 % (shrink) to 300 % (enlarge) and scale the vector
   artwork in place, and a zoomed view scrolls inside the card and caps at 70 % of
   the viewport height. `Ctrl`/`Cmd` + wheel zooms over the diagram; a plain wheel
   still scrolls the conversation.

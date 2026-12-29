@@ -65,7 +65,7 @@ const LABEL = 'Mermaid'
  * smaller steps shrink it so more of a wide diagram fits on screen. The ladder
  * follows browser zoom: fine steps around 100 and coarser ones at the ends.
  */
-const ZOOM_STEPS = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300] as const
+const ZOOM_STEPS = [25, 33, 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300] as const
 
 /** One step's scale percentage. */
 type ZoomStep = (typeof ZOOM_STEPS)[number]
