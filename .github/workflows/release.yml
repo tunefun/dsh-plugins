@@ -9,6 +9,7 @@ name: release
 #   tunefun-dsh-markdown-toc-<version>.tgz
 #   tunefun-dsh-chatgpt-login-<version>.tgz
 #   tunefun-dsh-local-installer-<version>.tgz
+#   tunefun-dsh-path-enhancements-<version>.tgz
 #   SHA256SUMS
 #
 # The asset names are the only names: no unversioned aliases, so a release holds
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login, packages/local-installer]
+        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login, packages/local-installer, packages/path-enhancements]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +67,10 @@ jobs:
         if: matrix.package == 'packages/local-installer'
         working-directory: ${{ matrix.package }}
         run: pnpm run check && pnpm test && pnpm run smoke
+      - name: Check path enhancements
+        if: matrix.package == 'packages/path-enhancements'
+        working-directory: ${{ matrix.package }}
+        run: pnpm run check && pnpm test
       - name: Pack
         working-directory: ${{ matrix.package }}
         run: pnpm run pack

@@ -15,6 +15,7 @@ DeepSeek Harness plugins, kept together in one repository.
 | [`packages/chatgpt-login`](packages/chatgpt-login/README.md) | Adds a **ChatGPT Plus** sign-in/sign-out panel to the OpenAI Codex provider card in **Settings → Models**, plus a persistent sidebar quota indicator for the ChatGPT subscription |
 | [`packages/markdown-toc`](packages/markdown-toc/README.md) | Adds clickable outlines to the main Chat’s right sidebar and to embedded side conversations. Open them manually from the floating directory button after a reply finishes. |
 | [`packages/local-installer`](packages/local-installer/README.md) | Adds **Plugins → Local install** to archive local `.tgz` / `.tar.gz` packages before handing the archived copy to DSH's native installer, so the original downloads can be removed once the copy is referenced |
+| [`packages/path-enhancements`](packages/path-enhancements/README.md) | Safe path-string enhancements for DSH file tools and file links, starting with Windows paths written as `/D:/...` |
 
 Each package is self-contained: its own `package.json`, lockfile, build script, and docs
 (`README.md` in English, `README.zh.md` in Chinese).
@@ -31,6 +32,7 @@ cd packages/custom-model-metadata-enrich && pnpm install --ignore-scripts && pnp
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
 cd packages/local-installer && pnpm install --ignore-scripts && pnpm run build
+cd packages/path-enhancements && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` type-checks each package, and `pnpm run pack` produces the installable
@@ -80,6 +82,7 @@ version.
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-markdown-toc-<version>.tgz` | pin this in a profile |
 | `tunefun-dsh-local-installer-<version>.tgz` | pin this in a profile |
+| `tunefun-dsh-path-enhancements-<version>.tgz` | pin this in a profile |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` |
 
 ```bash

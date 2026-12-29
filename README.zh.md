@@ -15,6 +15,7 @@ DeepSeek Harness 插件合集，放在同一个仓库里维护。
 | [`packages/chatgpt-login`](packages/chatgpt-login/README.zh.md) | 在「设置 → 模型」的 OpenAI Codex 提供方卡片里登录和退出 ChatGPT Plus/Pro，并在侧栏底部常驻显示订阅用量 |
 | [`packages/markdown-toc`](packages/markdown-toc/README.zh.md) | 在主聊天的右侧栏和嵌入式侧边对话中显示可点击的目录。回复完成后，通过悬浮目录按钮手动打开。 |
 | [`packages/local-installer`](packages/local-installer/README.zh.md) | 在「插件 → 本地安装」中先归档本地 `.tgz` / `.tar.gz`，再把归档副本交给 DSH 原生安装流程；副本被引用后即可删除原始下载包 |
+| [`packages/path-enhancements`](packages/path-enhancements/README.zh.md) | DSH 文件工具和文件链接的路径处理增强，首个能力支持盘符前带斜杠的 Windows 路径（如 `/D:/Projects/app.py`） |
 
 每个包各自独立：有自己的 `package.json`、lockfile、构建脚本和文档（`README.md` 英文，
 `README.zh.md` 中文）。
@@ -30,6 +31,7 @@ cd packages/custom-model-metadata-enrich && pnpm install --ignore-scripts && pnp
 cd packages/chatgpt-login && pnpm install --ignore-scripts && pnpm run build
 cd packages/markdown-toc && pnpm install --ignore-scripts && pnpm run build
 cd packages/local-installer && pnpm install --ignore-scripts && pnpm run build
+cd packages/path-enhancements && pnpm install --ignore-scripts && pnpm run build
 ```
 
 `pnpm run check` 做类型检查，`pnpm run pack` 生成可安装的 tarball（输出在 `dist/`）。
@@ -75,6 +77,7 @@ tag 和版本号，可复现：
 | `tunefun-dsh-chatgpt-login-<version>.tgz` | 同上 |
 | `tunefun-dsh-markdown-toc-<version>.tgz` | 同上 |
 | `tunefun-dsh-local-installer-<version>.tgz` | 同上 |
+| `tunefun-dsh-path-enhancements-<version>.tgz` | 同上 |
 | `SHA256SUMS` | `sha256sum -c SHA256SUMS` 校验 |
 
 ```bash

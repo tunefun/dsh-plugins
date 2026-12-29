@@ -1,0 +1,43 @@
+{
+  "name": "@tunefun/dsh-path-enhancements",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Safe path-string enhancements for DSH file tools and file links, starting with Windows paths written as /D:/...",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "pack": "node pack.mjs"
+  },
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-fs": "0.4.0-rc.1",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.25.10",
+    "typescript": "^7.0.2"
+  }
+}

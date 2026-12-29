@@ -1,0 +1,5 @@
+# Insert the path enhancement wrapper; the active filesystem provider stays
+# registered and keeps its sandbox.
+- insert:
+    - id: path-enhancements
+      name: '@tunefun/dsh-path-enhancements'
