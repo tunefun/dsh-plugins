@@ -36,7 +36,9 @@ provider. Requests use the ChatGPT subscription quota, not an OpenAI API key.
 
 ## Prerequisites
 
-- DSH `0.3.0-rc.4` (declared in `engines.dsh`).
+- DSH `0.4.0-rc.1` for development and testing. Like the mermaid plugin, this
+  package does not set an `engines.dsh` gate; after a DSH upgrade, re-pin the
+  type packages and run `pnpm run check` to surface contract changes.
 - The `openai-codex` provider is configured for the current profile. In the
   desktop profile used during development that is a `providers.openai-codex`
   entry in the pi-ai adapter's patch, written for example as:
@@ -90,7 +92,7 @@ The source is TypeScript throughout: `src/index.ts` is the Host half,
 `src/client/index.tsx` is the browser half, and `src/shared.ts` holds the wire
 types both halves share. The root `index.js` is a two-line forwarder to the
 built `lib/index.js`, following the other TypeScript packages in this
-repository. TypeScript and the DSH `0.3.0-rc.4` type packages are dev
+repository. TypeScript and the DSH `0.4.0-rc.1` type packages are dev
 dependencies only; the built artifacts have no runtime dependency on them.
 
 `pnpm run pack` writes a reproducible archive: entries are sorted, ownership is

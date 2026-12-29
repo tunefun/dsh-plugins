@@ -29,7 +29,9 @@
 
 ## 前提
 
-- DSH `0.3.0-rc.4`（已写在 `engines.dsh`）。
+- 开发和测试使用 DSH `0.4.0-rc.1`。与 mermaid 插件一样，本包不设置
+  `engines.dsh` 版本门槛；DSH 升级后把类型包重新钉到当前版本并运行
+  `pnpm run check`，由编译器暴露接口变化。
 - 当前 profile 已配置 `openai-codex` 提供方。开发时使用的 desktop profile 里，
   它是 pi-ai 适配器 patch 中的一项 `providers.openai-codex`，例如：
 
@@ -78,7 +80,7 @@ pnpm run pack    # 生成 dist/tunefun-dsh-chatgpt-login-<版本>.tgz
 源码全部是 TypeScript：`src/index.ts` 是宿主半侧，`src/client/index.tsx` 是浏览器
 半侧，`src/shared.ts` 存放两侧共用的传输类型。根目录的 `index.js` 只有两行，用于
 转发到构建产物 `lib/index.js`，与仓库里其他 TypeScript 包一致。TypeScript 和
-DSH `0.3.0-rc.4` 的类型包只作为开发依赖；构建产物在运行时不依赖它们。
+DSH `0.4.0-rc.1` 的类型包只作为开发依赖；构建产物在运行时不依赖它们。
 
 `pnpm run pack` 生成可复现的归档：条目排序、属主归一化、所有时间戳归零，所以同一个
 构建重复打包得到的字节完全相同。归档来自清单的 `files` 列表加上 `package.json`，

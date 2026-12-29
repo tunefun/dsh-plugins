@@ -1,6 +1,6 @@
 {
   "name": "@tunefun/dsh-chatgpt-login",
-  "version": "0.3.7",
+  "version": "0.3.9",
   "private": true,
   "description": "Sign in to and out of the OpenAI Codex (ChatGPT Plus/Pro) provider from DSH's Models settings.",
   "type": "module",
@@ -22,9 +22,6 @@
     "README.md",
     "README.zh.md"
   ],
-  "engines": {
-    "dsh": "^0.3.0-rc.4"
-  },
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.json --noEmit",
@@ -33,16 +30,16 @@
     "pack": "node pack.mjs"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-authorization": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-settings-models": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-sidebar": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-credentials": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-authorization": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings-models": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-sidebar": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "esbuild": "^0.25.10",
