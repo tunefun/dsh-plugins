@@ -60,13 +60,16 @@ const KEY = 'mermaid' as const
 /** Banner label; a product name, so it is not translated. */
 const LABEL = 'Mermaid'
 /**
- * Viewing scales relative to the fitted width: `100` is the fitted diagram, and
- * larger steps zoom the vector artwork in place while the surface scrolls.
+ * Viewing scales relative to the fitted width: `100` is the fitted diagram,
+ * larger steps zoom the vector artwork in place while the surface scrolls, and
+ * smaller steps shrink it so more of a wide diagram fits on screen.
  */
-const ZOOM_STEPS = [100, 125, 150, 200, 300] as const
+const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300] as const
 
 /** One step's scale percentage. */
 type ZoomStep = (typeof ZOOM_STEPS)[number]
+/** The fitted scale: what a diagram starts at, and what "fit" returns to. */
+const FIT_ZOOM: ZoomStep = 100
 /** Translate seat of this plugin's namespace. */
 type Translate = FenceLayerProps['t']
 /** Scroll direction of one zoom step. */
@@ -239,7 +242,7 @@ function cachePut(key: string, entry: CachedSvg): void {
  * @returns the inline style carrying both custom properties.
  */
 function zoomStyle(zoom: ZoomStep, natural: number | null): CSSProperties {
-  const style: Record<string, string | number> = { '--dsh-mermaid-zoom': zoom / ZOOM_STEPS[0] }
+  const style: Record<string, string | number> = { '--dsh-mermaid-zoom': zoom / FIT_ZOOM }
   if (natural !== null) style['--dsh-mermaid-natural'] = `${natural}px`
   // Custom properties are not part of CSSProperties; the cast keeps the object
   // shape checked while React still forwards `--*` keys.
@@ -334,14 +337,14 @@ const noThemeHook = (() => 0) as unknown as FenceLayerProps['useTheme']
 
 /** Viewing scale state shared by the in-card canvas and the full-screen viewer. */
 function useZoom(): { zoom: ZoomStep; step: (direction: ZoomDirection) => void; reset: () => void } {
-  const [zoom, setZoom] = useState<ZoomStep>(ZOOM_STEPS[0])
+  const [zoom, setZoom] = useState<ZoomStep>(FIT_ZOOM)
   const step = useCallback((direction: ZoomDirection) => {
     setZoom((current) => {
       const index = ZOOM_STEPS.indexOf(current) + direction
-      return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))] ?? ZOOM_STEPS[0]
+      return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))] ?? FIT_ZOOM
     })
   }, [])
-  const reset = useCallback(() => { setZoom(ZOOM_STEPS[0]) }, [])
+  const reset = useCallback(() => { setZoom(FIT_ZOOM) }, [])
   return { zoom, step, reset }
 }
 
@@ -639,7 +642,7 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
       className: styles.canvas,
       role: 'group',
       'aria-label': translate('diagram'),
-      'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+      'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
       style: zoomStyle(zoom, state.natural),
       dangerouslySetInnerHTML: { __html: state.svg },
     })
@@ -678,7 +681,7 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
 
 /**
  * The shared zoom group: step buttons, the current scale, and a reset once the
- * diagram is enlarged.
+ * scale leaves the fitted width.
  * @param translate - locale seat.
  * @param zoom - current scale percentage.
  * @param step - zoom step callback.
@@ -709,7 +712,7 @@ function zoomControls(
       disabled: zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1],
       'aria-label': translate('zoomIn'),
     }, '+'),
-    zoom === ZOOM_STEPS[0]
+    zoom === FIT_ZOOM
       ? null
       : h('button', {
         type: 'button',
@@ -874,7 +877,7 @@ function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
         ref: body,
         className: styles.viewerBody,
         'data-dragging': dragging ? 'true' : 'false',
-        'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+        'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
         style: zoomStyle(zoom, natural),
         onPointerDown,
         onPointerMove,

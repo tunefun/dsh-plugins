@@ -19,11 +19,12 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
 - The surrounding card copies the shipped code block: the same block radius,
   banner strip, and 16 px inset, with a `Mermaid` label and a `Copy source`
   action. The card shows `Rendering diagram…` while the Mermaid chunk loads.
-- The banner carries zoom controls (`− 100% +`, then `Fit` once enlarged) and a
-  `Full screen` action. A diagram is fitted to the message width by default;
-  steps up to 300 % scale the vector artwork in place, and a zoomed view scrolls
-  inside the card and caps at 70 % of the viewport height. `Ctrl`/`Cmd` + wheel
-  zooms over the diagram; a plain wheel still scrolls the conversation.
+- The banner carries zoom controls (`− 100% +`, then `Fit` once the scale leaves
+  100 %) and a `Full screen` action. A diagram is fitted to the message width by
+  default; steps run from 50 % (shrink) to 300 % (enlarge) and scale the vector
+  artwork in place, and a zoomed view scrolls inside the card and caps at 70 % of
+  the viewport height. `Ctrl`/`Cmd` + wheel zooms over the diagram; a plain wheel
+  still scrolls the conversation.
 - `Full screen` opens the same diagram in the host's overlay layer: a masked
   dialog that fills the window (only the host's own dialog inset is left), with
   the same zoom controls, `Ctrl`/`Cmd` + wheel zoom, drag with the mouse to pan,
