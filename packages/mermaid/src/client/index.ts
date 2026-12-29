@@ -62,9 +62,10 @@ const LABEL = 'Mermaid'
 /**
  * Viewing scales relative to the fitted width: `100` is the fitted diagram,
  * larger steps zoom the vector artwork in place while the surface scrolls, and
- * smaller steps shrink it so more of a wide diagram fits on screen.
+ * smaller steps shrink it so more of a wide diagram fits on screen. The ladder
+ * follows browser zoom: fine steps around 100 and coarser ones at the ends.
  */
-const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 300] as const
+const ZOOM_STEPS = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300] as const
 
 /** One step's scale percentage. */
 type ZoomStep = (typeof ZOOM_STEPS)[number]
