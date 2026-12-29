@@ -1,6 +1,6 @@
 {
   "name": "@tunefun/dsh-local-installer",
-  "version": "0.8.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Archive local packages before handing them to the native DSH installer so deleting downloads does not break later installs or updates.",
   "type": "module",
@@ -21,9 +21,6 @@
     "README.md",
     "README.zh.md"
   ],
-  "engines": {
-    "dsh": "^0.3.0-rc.5"
-  },
   "scripts": {
     "check": "tsc -p tsconfig.host.json --noEmit && tsc -p tsconfig.json --noEmit",
     "build": "node build.mjs",
@@ -35,12 +32,12 @@
     "tar": "8.2.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.5",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "19.3.0",

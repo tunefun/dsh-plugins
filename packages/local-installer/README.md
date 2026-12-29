@@ -49,8 +49,6 @@ pnpm run build
 
 For a development install, add the `packages/local-installer` directory as a local plugin in DSH. Directory installs link to this checkout, so rebuild and re-enable or refresh the plugin after source changes. Alternatively run `pnpm run pack` and install `dist/tunefun-dsh-local-installer-<version>.tgz` through DSH's Add plugin dialog. To try this plugin without touching your existing local plugins, install it through its own **Plugins → Local install** tab; it uses the same native installation flow.
 
-The package requires DSH `0.3.0-rc.5` (declared in `engines.dsh`).
-
 ## Development
 
 The source is TypeScript in `src/`: `src/index.ts` and `src/archive.ts` form the Host half, `src/client/index.tsx` is the browser half, and `src/shared.ts` holds the wire types. The root `index.js` is a two-line forwarding module for the built `lib/index.js`, matching the other TypeScript packages here. TypeScript, esbuild, React and the DSH type packages are development dependencies only.

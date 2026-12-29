@@ -49,8 +49,6 @@ pnpm run build
 
 开发时可在 DSH 中把 `packages/local-installer` 目录作为本地插件添加。目录安装会链接到当前签出目录，修改源码后需重新构建并重新启用或刷新插件。也可以执行 `pnpm run pack`，再通过 DSH 的添加插件窗口安装 `dist/tunefun-dsh-local-installer-<版本>.tgz`。如果想在迁移现有本地插件前试验，也可直接通过本插件自己的 **插件 → 本地安装** 标签页安装它，同样使用 DSH 原生安装流程。
 
-本包要求 DSH `0.3.0-rc.5`（见 `engines.dsh`）。
-
 ## 开发
 
 源码位于 `src/`，使用 TypeScript：`src/index.ts` 和 `src/archive.ts` 是 Host 部分，`src/client/index.tsx` 是浏览器部分，`src/shared.ts` 存放两侧共用的传输类型。根目录的 `index.js` 只负责转发到构建产物 `lib/index.js`，与仓库中其他 TypeScript 包一致。TypeScript、esbuild、React 和 DSH 类型包只是开发依赖。
