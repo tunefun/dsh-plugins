@@ -15,6 +15,7 @@ import type { FileSystem, FsPathInfo, FsTarget } from '@deepseek-ai/dsh-fs'
 import { normalizePath } from './transforms/index.ts'
 
 export { normalizePath }
+export { fileSessionIdOf, isWindowsRootedPath, normalizeWindowsSessionAddress } from './shared.ts'
 
 /** Cordis symbol under which a traceable service proxy exposes its target. */
 const CORDIS_ORIGINAL = Symbol.for('cordis.original')

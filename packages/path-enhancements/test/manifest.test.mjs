@@ -7,14 +7,20 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-test('the manifest declares a host bundle and its runtime exports', () => {
+test('the manifest declares a bundle with Host and Client halves', () => {
   assert.equal(manifest.name, '@tunefun/dsh-path-enhancements')
+  assert.equal(manifest.version, '0.2.0')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.exports['.'], './index.js')
+  assert.equal(manifest.exports['./client'], './lib/client.js')
   assert.equal(manifest.exports['./icon'], './icon.svg')
   assert.equal(manifest.exports['./package.json'], './package.json')
-  assert.equal(manifest.dsh.client, undefined)
+  assert.equal(manifest.dsh.client.platform, 'web')
+  assert.equal(manifest.dsh.client.immediately, true)
+  assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'))
+  assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-api-session-controller'))
   assert.ok(manifest.files.includes('lib/index.js'))
+  assert.ok(manifest.files.includes('lib/client.js'))
   assert.ok(manifest.files.includes('cordis.patch.yml'))
   assert.ok(manifest.files.includes('locale/*.json'))
   assert.ok(manifest.files.includes('icon.svg'))

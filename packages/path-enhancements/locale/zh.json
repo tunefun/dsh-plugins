@@ -1,1 +1,1 @@
-{"meta":{"title":"路径增强","description":"为当前 DSH 文件系统提供者应用安全的路径字符串增强。目前会识别盘符前带斜杠的 Windows 路径（例如 /D:/Projects/app.py），使读取、写入、编辑、补丁和文件链接按 D:/Projects/app.py 解析。归一化只在 Windows 上生效，其他路径保持不变；不改变 glob、grep 或 shell 工作目录。"}}
+{"meta":{"title":"路径增强","description":"为当前 DSH 文件系统提供者应用安全的路径字符串增强。目前会识别盘符前带斜杠的 Windows 路径（例如 /D:/Projects/app.py），使读取、写入、编辑、补丁和文件链接按 D:/Projects/app.py 解析；文件夹链接会在文件页中定位该文件夹。归一化只在 Windows 上生效，其他路径保持不变；不改变 glob、grep 或 shell 工作目录。"}}

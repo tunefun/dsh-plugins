@@ -1,11 +1,12 @@
 {
   "name": "@tunefun/dsh-path-enhancements",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Safe path-string enhancements for DSH file tools and file links, starting with Windows paths written as /D:/...",
   "type": "module",
   "exports": {
     ".": "./index.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -13,6 +14,7 @@
   "files": [
     "index.js",
     "lib/index.js",
+    "lib/client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -26,16 +28,24 @@
     "pack": "node pack.mjs"
   },
   "engines": {
-    "dsh": "^0.4.0-rc.1"
+    "dsh": "^0.4.0-rc.2"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
     }
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh-fs": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-fs": "0.4.0-rc.2",
     "@types/node": "^26.6.11",
     "esbuild": "^0.25.10",
     "typescript": "^7.0.2"

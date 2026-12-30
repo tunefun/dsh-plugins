@@ -96,7 +96,7 @@ function entry(name, bytes) {
 }
 
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-const outputs = ['lib/index.js']
+const outputs = ['lib/index.js', 'lib/client.js']
 for (const name of outputs) {
   if (!existsSync(join(root, name))) throw new Error('pack: run `pnpm run build` first')
 }
@@ -110,7 +110,7 @@ for (const name of outputs) {
 /**
  * The published manifest: build tooling is a development concern, and a
  * consumer's package manager must never try to materialize it. The built Host
- * artifact needs no devDependencies.
+ * and browser artifacts need no devDependencies.
  */
 const published = { ...manifest }
 delete published.devDependencies

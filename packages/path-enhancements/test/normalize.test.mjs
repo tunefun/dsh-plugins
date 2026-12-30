@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { apply, inject, name, normalizePath } = await import('../lib/index.js')
+const {
+  apply, inject, name, normalizePath,
+  fileSessionIdOf, isWindowsRootedPath, normalizeWindowsSessionAddress,
+} = await import('../lib/index.js')
 const ORIGINAL = Symbol.for('cordis.original')
 
 function fakeService() {
@@ -101,4 +104,45 @@ test('wrapped methods keep the service as their `this`', async () => {
   applyTo(service)
   const expected = process.platform === 'win32' ? 'D:/Projects/app.py' : '/D:/Projects/app.py'
   assert.equal(await service.resolve('/D:/Projects/app.py'), `service:${expected}`)
+})
+
+test('recognizes Windows-rooted Session directories', () => {
+  assert.equal(isWindowsRootedPath('D:\\Projects\\app'), true)
+  assert.equal(isWindowsRootedPath('D:/Projects/app'), true)
+  assert.equal(isWindowsRootedPath('\\\\server\\share'), true)
+  assert.equal(isWindowsRootedPath('/D:/Projects/app'), false)
+  assert.equal(isWindowsRootedPath('C:relative'), false)
+  assert.equal(isWindowsRootedPath(undefined), false)
+})
+
+test('normalizes Windows session file addresses and preserves host queries', () => {
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/session/s%201//D:/Projects/app.py?host=remote%2F1'),
+    'dsh-resource://file/session/s%201/D:/Projects/app.py?host=remote%2F1',
+  )
+  assert.equal(
+    fileSessionIdOf('dsh-resource://file/session/s%201//D:/Projects/app.py?host=remote%2F1'),
+    's 1',
+  )
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/session/s1/D:/Projects/app.py'),
+    'dsh-resource://file/session/s1/D:/Projects/app.py',
+  )
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/session/s1//home/user/app.py'),
+    'dsh-resource://file/session/s1//home/user/app.py',
+  )
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/absolute//D:/Projects/app.py'),
+    'dsh-resource://file/absolute//D:/Projects/app.py',
+  )
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/session/s1//D:/Projects/%E4%B8%AD%E6%96%87.py'),
+    'dsh-resource://file/session/s1/D:/Projects/%E4%B8%AD%E6%96%87.py',
+  )
+  assert.equal(
+    normalizeWindowsSessionAddress('dsh-resource://file/session/s1//D:/Projects/%E0%A4%A'),
+    'dsh-resource://file/session/s1//D:/Projects/%E0%A4%A',
+  )
+  assert.equal(fileSessionIdOf('dsh-resource://file/absolute/D:/Projects/app.py'), undefined)
 })
