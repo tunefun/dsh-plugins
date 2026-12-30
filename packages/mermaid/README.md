@@ -20,21 +20,19 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
   banner strip, and 16 px inset, with a `Mermaid` label and a `Copy source`
   action. The card shows `Rendering diagram…` while the Mermaid chunk loads.
 - The banner carries zoom controls (`− 100% +`, then `Fit` once the scale leaves
-  100 %) and a `Full screen` action. A diagram is fitted to the message width by
-  default; steps run from 25 % (shrink) to 300 % (enlarge) and scale the vector
-  artwork in place, and a zoomed view scrolls inside the card and caps at 70 % of
-  the viewport height. `Ctrl`/`Cmd` + wheel zooms over the diagram; a plain wheel
-  still scrolls the conversation.
+  100 %) and a `Full screen` action. Steps run from 25 % (shrink) to 300 %
+  (enlarge) and scale the vector artwork in place; a zoomed view scrolls inside
+  the card and caps at 70 % of the viewport height. `Ctrl`/`Cmd` + wheel zooms
+  over the diagram; a plain wheel still scrolls the conversation.
 - `Full screen` opens the same diagram in the host's overlay layer: a masked
   dialog that fills the window (only the host's own dialog inset is left), with
   the same zoom controls, `Ctrl`/`Cmd` + wheel zoom, drag with the mouse to pan,
   `+`/`-`/`0` for zoom in, out, and reset, and `Escape` or a click on the mask to
   close. Focus returns to the fence afterwards.
-- Scale starts from the smaller of the fitted width and the diagram's natural
-  width in the card, so a small diagram is never blown up to fill the message.
-  The viewer uses that same fitted width as its 100 % and opens at the card's
-  current zoom, so a percentage means the same size in both places; the window
-  only adds room to pan.
+- Both surfaces open at the diagram's natural width — the size Mermaid lays out
+  for its type scale — and only shrink to the available width when that is
+  wider (the message column for the card, the window for the viewer). Both
+  start at 100 %; a percentage is relative to that default size.
 - While a reply is still streaming the fence keeps showing its source, because a
   half-written diagram body is not parseable. Empty fences do the same.
 - A block Mermaid cannot parse shows a localized error line above its source,

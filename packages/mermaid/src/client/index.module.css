@@ -122,9 +122,10 @@
 }
 
 /*
- * The card keeps a small diagram at its natural size instead of blowing it up to
- * the message width; the viewer is there to use the space, bounded so a two-node
- * diagram cannot fill a wide screen.
+ * Both surfaces default to the diagram's natural width — the size Mermaid lays
+ * out for its type scale — and only shrink to the available width when that
+ * natural width is wider. In the card the available width is the message
+ * column; in the viewer it is the window.
  */
 .canvas > svg {
   width: min(
@@ -242,9 +243,11 @@
   overflow-wrap: normal;
   word-break: normal;
   /*
-   * The same 100 % as the card: the fitted width the card opened the viewer
-   * with. The window only adds room to pan; a percentage means the same size
-   * in both places.
+   * Same default as the card: the diagram's natural width (its best reading
+   * size), shrinking to the window only when the natural width is wider.
    */
-  width: calc(var(--dsh-mermaid-base, 100%) * var(--dsh-mermaid-zoom, 1));
+  width: min(
+    calc(100% * var(--dsh-mermaid-zoom, 1)),
+    calc(var(--dsh-mermaid-natural, 100%) * var(--dsh-mermaid-zoom, 1))
+  );
 }
