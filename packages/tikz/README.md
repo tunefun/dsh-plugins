@@ -50,10 +50,13 @@ Diagrams are emitted with `currentColor` ink, so they follow the light and dark 
 The card follows the Mermaid layer's model, so the two fence types behave alike:
 
 - A banner carries the `TikZ` label, zoom steps (`−` / level / `+`, plus **Fit** once
-  enlarged), **Full screen**, and **Copy source** with copied/failed feedback.
-- The canvas shows the inline SVG at its natural size up to the message width, zooms with
-  Ctrl/Cmd + wheel (a plain wheel still scrolls the conversation), and turns into a two-way
-  scroll surface past 100 %.
+  the scale leaves 100 %), **Full screen**, and **Copy source** with copied/failed
+  feedback.
+- The card and the full-screen viewer both open at the diagram's natural width (the
+  best reading size) and only shrink to the available width when it is wider: the
+  message width in the card, the window in the viewer. Zoom steps run from 25 % to
+  300 %; Ctrl/Cmd + wheel zooms (a plain wheel still scrolls the conversation), and a
+  view above 100 % becomes a two-way scroll surface.
 - **Full screen** opens the `shell.overlay` viewer: masked dialog, zoom controls, drag to
   pan with a mouse, Escape to close, `+` / `-` / `0` shortcuts, a focus trap, and focus
   returned to the opener.

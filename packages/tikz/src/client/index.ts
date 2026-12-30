@@ -144,10 +144,14 @@ const LABEL = 'TikZ'
 /** Locale namespace of this plugin's own copy. */
 const NS = 'tikz'
 /**
- * Viewing scales relative to the fitted width: `100` is the fitted diagram, and larger
- * steps zoom the vector artwork in place while the surface scrolls.
+ * Viewing scales relative to the diagram's natural width: `100` is that natural
+ * size (the best reading size), larger steps zoom the vector artwork in place
+ * while the surface scrolls, and smaller steps shrink it. The ladder follows
+ * browser zoom: fine steps around 100 and coarser ones at the ends.
  */
-const ZOOM_STEPS = [100, 125, 150, 200, 300]
+const ZOOM_STEPS = [25, 33, 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300]
+/** The default scale: the diagram's natural width, capped by the available width. */
+const FIT_ZOOM = 100
 
 /** English copy; the baseline locale every other dictionary falls back to. */
 const EN = {
@@ -329,7 +333,7 @@ function displayWidth(svg: string): number | null {
 }
 
 function zoomStyle(zoom: number, natural: number | null): CSSProperties {
-  const style: Record<string, string | number> = { '--dsh-tikz-zoom': zoom / ZOOM_STEPS[0] }
+  const style: Record<string, string | number> = { '--dsh-tikz-zoom': zoom / FIT_ZOOM }
   if (natural !== null) style['--dsh-tikz-natural'] = `${natural}px`
   return style as CSSProperties
 }
@@ -425,15 +429,15 @@ function load(url: string): Promise<Outcome> {
 
 /** Viewing scale state shared by the in-card canvas and the full-screen viewer. */
 function useZoom(): { zoom: number; step: (direction: ZoomDirection) => void; reset: () => void } {
-  const [zoom, setZoom] = useState(ZOOM_STEPS[0])
+  const [zoom, setZoom] = useState(FIT_ZOOM)
   const step = useCallback((direction: ZoomDirection) => {
     setZoom((current) => {
       const index = ZOOM_STEPS.indexOf(current) + direction
-      return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))] ?? ZOOM_STEPS[0]
+      return ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))] ?? FIT_ZOOM
     })
   }, [])
   const reset = useCallback(() => {
-    setZoom(ZOOM_STEPS[0])
+    setZoom(FIT_ZOOM)
   }, [])
   return { zoom, step, reset }
 }
@@ -513,11 +517,12 @@ function text(translate: Translate | undefined, key: TikzLocaleKey): string {
 }
 
 /**
- * The shared zoom group: step buttons, the current scale, and a reset once enlarged.
+ * The shared zoom group: step buttons, the current scale, and a reset once the
+ * scale leaves 100 %.
  * @param translate - locale seat.
  * @param zoom - current scale percentage.
  * @param step - zoom step callback.
- * @param reset - back to the fitted scale.
+ * @param reset - back to the natural size.
  * @returns the group element.
  */
 function zoomControls(translate: Translate | undefined, zoom: number, step: (direction: ZoomDirection) => void, reset: () => void): ReactElement {
@@ -543,7 +548,7 @@ function zoomControls(translate: Translate | undefined, zoom: number, step: (dir
       disabled: zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1],
       'aria-label': text(translate, 'zoomIn'),
     }, '+'),
-    zoom === ZOOM_STEPS[0]
+    zoom === FIT_ZOOM
       ? null
       : h('button', {
         type: 'button',
@@ -630,7 +635,7 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
       className: styles.canvas,
       role: 'group',
       'aria-label': text(translate, 'diagram'),
-      'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+      'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
       style: zoomStyle(zoom, state.natural ?? null),
       dangerouslySetInnerHTML: { __html: state.svg },
     })
@@ -817,7 +822,7 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
         ref: body,
         className: styles.viewerBody,
         'data-dragging': dragging ? 'true' : 'false',
-        'data-zoomed': zoom > ZOOM_STEPS[0] ? 'true' : 'false',
+        'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
         style: zoomStyle(zoom, natural),
         onPointerDown,
         onPointerMove,

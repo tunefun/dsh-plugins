@@ -80,9 +80,9 @@
   max-width: none !important;
   height: auto;
 }
-/* The card keeps a small diagram at its natural size instead of blowing it up to
-   the message width; the viewer is there to use the space, bounded so a two-node
-   diagram cannot fill a wide screen. */
+/* Both surfaces default to the diagram's natural width (its best reading size)
+   and only shrink to the available width when that is wider: the message column
+   in the card, the window in the viewer. */
 .canvas > svg {
   width: min(
 calc(100% * var(--dsh-tikz-zoom, 1)),
@@ -92,7 +92,7 @@ calc(var(--dsh-tikz-natural, 100%) * var(--dsh-tikz-zoom, 1))
 .viewerBody > svg {
   width: min(
 calc(100% * var(--dsh-tikz-zoom, 1)),
-calc(var(--dsh-tikz-natural, 100%) * 3 * var(--dsh-tikz-zoom, 1))
+calc(var(--dsh-tikz-natural, 100%) * var(--dsh-tikz-zoom, 1))
   );
 }
 /* A zoomed diagram scrolls both ways inside a bounded card. */
