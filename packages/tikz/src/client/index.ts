@@ -152,6 +152,14 @@ const NS = 'tikz'
 const ZOOM_STEPS = [25, 33, 50, 67, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300]
 /** The default scale: the diagram's natural width, capped by the available width. */
 const FIT_ZOOM = 100
+/** Largest overview thumbnail the viewer draws, in CSS pixels. */
+const OVERVIEW_WIDTH = 160
+const OVERVIEW_HEIGHT = 120
+/** Thumbnail size of the viewer's overview, in CSS pixels. */
+interface OverviewSize {
+  readonly width: number
+  readonly height: number
+}
 
 /** English copy; the baseline locale every other dictionary falls back to. */
 const EN = {
@@ -166,6 +174,7 @@ const EN = {
   fit: 'Fit',
   expand: 'Full screen',
   close: 'Close',
+  overview: 'Overview',
   failed: 'This diagram could not be compiled, so its source is shown instead.',
   unavailable: 'The local renderer did not answer, so this fence stays code.',
   configUnavailable: 'The configuration endpoint did not answer.',
@@ -207,6 +216,7 @@ const ZH = {
   fit: '适应',
   expand: '全屏查看',
   close: '关闭',
+  overview: '导览',
   failed: '此图表无法编译，已改为显示源码。',
   unavailable: '本机渲染服务没有响应，暂时按代码显示。',
   configUnavailable: '配置接口没有响应。',
@@ -710,6 +720,80 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
   const opener = useRef<HTMLElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(body)
 
+  // Overview thumbnail: shown only while the diagram overflows the viewer body.
+  // Clicking or dragging it recentres the main scroll surface on that point.
+  const [overview, setOverview] = useState<OverviewSize | null>(null)
+  const overviewThumb = useRef<HTMLDivElement | null>(null)
+  const overviewView = useRef<HTMLDivElement | null>(null)
+  const overviewDragging = useRef(false)
+
+  const measureOverview = useCallback(() => {
+    const element = body.current
+    if (element === null) return
+    const scrollWidth = element.scrollWidth
+    const scrollHeight = element.scrollHeight
+    if (scrollWidth <= element.clientWidth && scrollHeight <= element.clientHeight) {
+      setOverview(null)
+      return
+    }
+    const scale = Math.min(OVERVIEW_WIDTH / scrollWidth, OVERVIEW_HEIGHT / scrollHeight)
+    const width = Math.max(1, Math.round(scrollWidth * scale))
+    const height = Math.max(1, Math.round(scrollHeight * scale))
+    setOverview(previous => previous !== null && previous.width === width && previous.height === height ? previous : { width, height })
+  }, [])
+
+  useLayoutEffect(measureOverview, [measureOverview, zoom, svg])
+
+  useEffect(() => {
+    const element = body.current
+    if (element === null || typeof ResizeObserver !== 'function') return undefined
+    const observer = new ResizeObserver(measureOverview)
+    observer.observe(element)
+    return () => { observer.disconnect() }
+  }, [measureOverview])
+
+  const syncOverview = useCallback(() => {
+    const element = body.current
+    const view = overviewView.current
+    if (element === null || view === null) return
+    view.style.left = `${(element.scrollLeft / element.scrollWidth) * 100}%`
+    view.style.top = `${(element.scrollTop / element.scrollHeight) * 100}%`
+    view.style.width = `${(element.clientWidth / element.scrollWidth) * 100}%`
+    view.style.height = `${(element.clientHeight / element.scrollHeight) * 100}%`
+  }, [])
+
+  useLayoutEffect(syncOverview, [syncOverview, overview, zoom])
+
+  const centreOverview = useCallback((clientX: number, clientY: number) => {
+    const element = body.current
+    const thumb = overviewThumb.current
+    if (element === null || thumb === null) return
+    const rect = thumb.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return
+    element.scrollLeft = ((clientX - rect.left) / rect.width) * element.scrollWidth - element.clientWidth / 2
+    element.scrollTop = ((clientY - rect.top) / rect.height) * element.scrollHeight - element.clientHeight / 2
+  }, [])
+
+  const onOverviewDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    overviewDragging.current = true
+    centreOverview(event.clientX, event.clientY)
+  }, [centreOverview])
+
+  const onOverviewMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!overviewDragging.current) return
+    centreOverview(event.clientX, event.clientY)
+  }, [centreOverview])
+
+  const onOverviewEnd = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!overviewDragging.current) return
+    overviewDragging.current = false
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }, [])
+
   useWheelZoom(body, step, true)
 
   useEffect(() => {
@@ -818,18 +902,43 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
           }, '×'),
         ),
       ),
-      h('div', {
-        ref: body,
-        className: styles.viewerBody,
-        'data-dragging': dragging ? 'true' : 'false',
-        'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
-        style: zoomStyle(zoom, natural),
-        onPointerDown,
-        onPointerMove,
-        onPointerUp: endDrag,
-        onPointerCancel: endDrag,
-        dangerouslySetInnerHTML: { __html: svg },
-      }),
+      h(
+        'div',
+        { className: styles.viewerStage },
+        h('div', {
+          ref: body,
+          className: styles.viewerBody,
+          'data-dragging': dragging ? 'true' : 'false',
+          'data-zoomed': zoom > FIT_ZOOM ? 'true' : 'false',
+          style: zoomStyle(zoom, natural),
+          onPointerDown,
+          onPointerMove,
+          onPointerUp: endDrag,
+          onPointerCancel: endDrag,
+          onScroll: syncOverview,
+          dangerouslySetInnerHTML: { __html: svg },
+        }),
+        overview === null
+          ? null
+          : h(
+            'div',
+            {
+              className: styles.miniMap,
+              role: 'group',
+              'aria-label': text(translate, 'overview'),
+              onPointerDown: onOverviewDown,
+              onPointerMove: onOverviewMove,
+              onPointerUp: onOverviewEnd,
+              onPointerCancel: onOverviewEnd,
+            },
+            h(
+              'div',
+              { className: styles.miniMapThumb, ref: overviewThumb, style: { width: overview.width, height: overview.height } },
+              h('div', { className: styles.miniMapSvg, 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: svg } }),
+              h('div', { className: styles.miniMapView, ref: overviewView }),
+            ),
+          ),
+      ),
     ),
   )
 }

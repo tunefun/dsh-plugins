@@ -1,6 +1,6 @@
 {
   "name": "@tunefun/dsh-tikz",
-  "version": "1.9.12",
+  "version": "1.9.15",
   "private": true,
   "description": "Render ```tikz code fences in Chat as SVG diagrams with an embedded TeX engine.",
   "type": "module",

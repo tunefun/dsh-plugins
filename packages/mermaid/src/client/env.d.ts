@@ -19,6 +19,7 @@ export type MermaidLocaleKey =
   | 'fit'
   | 'expand'
   | 'close'
+  | 'overview'
   | 'crashed'
   | 'failed'
 

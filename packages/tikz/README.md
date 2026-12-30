@@ -59,7 +59,9 @@ The card follows the Mermaid layer's model, so the two fence types behave alike:
   view above 100 % becomes a two-way scroll surface.
 - **Full screen** opens the `shell.overlay` viewer: masked dialog, zoom controls, drag to
   pan with a mouse, Escape to close, `+` / `-` / `0` shortcuts, a focus trap, and focus
-  returned to the opener.
+  returned to the opener. When the diagram overflows the window, an overview thumbnail in
+  the bottom-right corner frames the visible part; click or drag it to move the view
+  there.
 - The fence source stays behind the card as its text alternative, and a failed compile
   shows the reason first and the source beneath it.
 

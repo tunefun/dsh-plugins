@@ -19,6 +19,7 @@ export type TikzLocaleKey =
   | 'fit'
   | 'expand'
   | 'close'
+  | 'overview'
   | 'failed'
   | 'unavailable'
   | 'configUnavailable'

@@ -28,7 +28,9 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
   dialog that fills the window (only the host's own dialog inset is left), with
   the same zoom controls, `Ctrl`/`Cmd` + wheel zoom, drag with the mouse to pan,
   `+`/`-`/`0` for zoom in, out, and reset, and `Escape` or a click on the mask to
-  close. Focus returns to the fence afterwards.
+  close. Focus returns to the fence afterwards. When the diagram overflows the
+  window, an overview thumbnail in the bottom-right corner frames the visible
+  part; click or drag it to move the view there.
 - Both surfaces open at the diagram's natural width — the size Mermaid lays out
   for its type scale — and only shrink to the available width when that is
   wider (the message column for the card, the window for the viewer). Both
