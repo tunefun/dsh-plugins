@@ -85,6 +85,7 @@ function unmount() {
 // A scroll viewport with one visible assistant row and any number of off-screen rows.
 let variant = 'main',
   visibleWidth = 500,
+  fullscreen = false,
   rows = [],
   visible,
   scans = 0,
@@ -99,14 +100,25 @@ const marker = { closest: () => root }
 const root = {
   nodeType: 1,
   isConnected: true,
-  clientWidth: 500,
+  get clientWidth() {
+    return visibleWidth
+  },
   clientLeft: 0,
   scrollTop: 0,
   clientHeight: 600,
   get scrollHeight() {
     return rows.length * 600
   },
-  closest: () => ({ dataset: { conversationVariant: variant } }),
+  closest(selector) {
+    if (selector.includes('data-sidebar-right-panel')) {
+      return fullscreen
+        ? {
+            getAttribute: (name) => (name === 'data-sidebar-right-panel' ? 'fullscreen' : null),
+          }
+        : null
+    }
+    return { dataset: { conversationVariant: variant } }
+  },
   contains: (el) => el === marker || rows.some((row) => row.contains(el)),
   querySelector: () => null,
   querySelectorAll() {
@@ -179,6 +191,7 @@ class Observer {
   }
 }
 class MutationObserver extends Observer {}
+class ResizeObserver extends Observer {}
 class IntersectionObserver extends Observer {
   seen = new Map()
   unobserve(target) {
@@ -203,6 +216,12 @@ function mutate(addedNodes, removedNodes = [], target = root) {
     }
   }
 }
+function triggerResize() {
+  for (const observer of [...observers]) {
+    if (!(observer instanceof ResizeObserver)) continue
+    for (const target of [...observer.targets]) observer.callback([{ target }])
+  }
+}
 const source = await readFile(new URL('./lib/client.js', import.meta.url), 'utf8')
 const sessionValues = new Map()
 const localValues = new Map()
@@ -215,7 +234,7 @@ const browser = {
   },
   MutationObserver,
   IntersectionObserver,
-  ResizeObserver: Observer,
+  ResizeObserver,
   requestAnimationFrame(fn) {
     frames.set(++nextFrame, fn)
     return nextFrame
@@ -546,6 +565,18 @@ assert.equal(renderedDrawer.tree.type, 'aside')
 assert.equal(renderedDrawer.tree.props['aria-label'], 'title')
 assert.equal(renderedDrawer.el.style.width, '260px', 'side drawer fits the narrow conversation panel')
 assert.equal(renderedDrawer.el.style.left, '228px')
+assert.equal(renderedDrawer.el.style.zIndex, '15', 'normal side drawer stays below frame overlays')
+fullscreen = true
+visibleWidth = 1200
+triggerResize()
+assert.equal(renderedDrawer.el.style.zIndex, '45', 'open drawer rises above the fullscreen sidebar layer')
+assert.equal(renderedDrawer.el.style.width, '280px', 'open drawer repositions for fullscreen width')
+assert.equal(renderedDrawer.el.style.left, '908px')
+fullscreen = false
+visibleWidth = 500
+triggerResize()
+assert.equal(renderedDrawer.el.style.zIndex, '15', 'leaving fullscreen restores the normal overlay layer')
+assert.equal(renderedDrawer.el.style.width, '260px')
 const actions = renderedDrawer.tree.children[1].children[1]
 assert.equal(actions.children[0].props['aria-pressed'], true)
 assert.equal(actions.children[0].props.title, 'autoCollapseTitle')
@@ -557,6 +588,18 @@ flush()
 assert.equal(documentEvents.size, 0, 'side drawer removes its keyboard listener')
 assert.equal(windowEvents.size, 0, 'side drawer removes its resize listener')
 assert.equal(render().children[0].props.open, false, 'Escape closes the side drawer')
+fullscreen = true
+visibleWidth = 1200
+const closedSide = render()
+const floatingHost = renderStandalone(closedSide.children[0].type, closedSide.children[0].props)
+assert.equal(floatingHost.tree.props.layer, 'side')
+const fullscreenButton = renderStandalone(floatingHost.tree.type, floatingHost.tree.props)
+assert.equal(fullscreenButton.el.hidden, false, 'fullscreen side conversation shows its outline button')
+assert.equal(fullscreenButton.el.style.zIndex, '45', 'fullscreen outline button sits above the sidebar pane')
+fullscreenButton.unmount()
+floatingHost.unmount()
+fullscreen = false
+visibleWidth = 500
 drawer.children[0].props.onClose()
 flush()
 assert.equal(render().children[0].props.open, false, 'close keeps the floating entry')
@@ -689,5 +732,5 @@ assert.equal(
   0,
 )
 console.log(
-  'Markdown TOC smoke passed: manual-only opening, history, cache, native layout, side drawer, auto-collapse, split pane, teardown',
+  'Markdown TOC smoke passed: manual-only opening, history, cache, native layout, side drawer, fullscreen layering, auto-collapse, split pane, teardown',
 )

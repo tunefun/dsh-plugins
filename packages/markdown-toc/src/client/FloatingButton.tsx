@@ -1,11 +1,12 @@
 import * as React from 'react'
+import { sideOverlayLayer } from './geometry'
 import { Icon } from './Icon'
 import type { Cleanup } from './types'
 
-type Props = { root: HTMLElement; label: string; reopen: Cleanup }
+type Props = { root: HTMLElement; label: string; reopen: Cleanup; layer?: 'main' | 'side' }
 
 /** Anchored to the chat viewport's right edge, never inside the reading column. */
-export function FloatingButton({ root, label, reopen }: Props) {
+export function FloatingButton({ root, label, reopen, layer = 'main' }: Props) {
   const button = React.useRef<HTMLButtonElement>(null)
   React.useLayoutEffect(() => {
     const el = button.current!
@@ -16,6 +17,7 @@ export function FloatingButton({ root, label, reopen }: Props) {
       const edge = composer?.getBoundingClientRect().top
       const bottom = edge !== undefined && edge > box.top ? Math.min(edge, box.bottom) : box.bottom
       el.hidden = root.clientWidth < 56 || bottom - box.top < 48
+      el.style.zIndex = String(layer === 'side' ? sideOverlayLayer(root) : 10)
       el.style.left = `${box.left + root.clientLeft + root.clientWidth - 12}px`
       el.style.top = `${(box.top + bottom) / 2}px`
     }
@@ -28,7 +30,7 @@ export function FloatingButton({ root, label, reopen }: Props) {
       resize.disconnect()
       win.removeEventListener('resize', position)
     }
-  }, [root])
+  }, [root, layer])
   return (
     <button
       ref={button}

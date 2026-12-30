@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { FloatingButton } from './FloatingButton'
+import { sideOverlayLayer } from './geometry'
 import { Icon } from './Icon'
 import { OutlinePanel } from './OutlinePanel'
 import type { LocaleKey, State } from './types'
@@ -49,6 +50,7 @@ export function SideOutline({
       const width = Math.min(280, box.width - 24, Math.max(200, box.width * 0.52))
       const height = bottom - box.top - 24
       el.hidden = width < 160 || height < 140
+      el.style.zIndex = String(sideOverlayLayer(root))
       el.style.width = `${Math.max(160, width)}px`
       el.style.left = `${box.right - Math.max(160, width) - 12}px`
       el.style.top = `${box.top + 12}px`
@@ -76,7 +78,9 @@ export function SideOutline({
   }, [root, open])
 
   if (!open) {
-    return value && 'items' in value ? <FloatingButton root={root} label={t('open')} reopen={onOpen} /> : null
+    return value && 'items' in value ? (
+      <FloatingButton root={root} label={t('open')} reopen={onOpen} layer="side" />
+    ) : null
   }
   return (
     <aside ref={drawer} className="toc-side-tunefun" aria-label={t('title')}>

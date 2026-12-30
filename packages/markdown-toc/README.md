@@ -50,6 +50,10 @@ into the sidebar) are supported too:
   pane for that side conversation's outline, without leaving the conversation.
   Closing the pane restores the floating entry. Closing or unmounting the side
   conversation releases the outline pane it owns.
+- Fullscreen side conversations keep both the floating entry and an already-open
+  drawer. The drawer repositions to the fullscreen width and rises above the
+  fullscreen pane; leaving fullscreen restores its normal layer and position
+  without losing the open state.
 - Hidden side-chat tabs have no visible entry. Each side conversation owns its
   entry and drawer, without taking over the main outline tab or sharing its state.
 
