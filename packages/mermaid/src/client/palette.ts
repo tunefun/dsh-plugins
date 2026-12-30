@@ -41,13 +41,17 @@ export function readPalette(): DiagramPalette {
   const brand = readToken(styles, '--dsw-alias-state-business-primary', '#4176e6')
   const onBrand = readToken(styles, '--dsw-alias-label-on-color', '#ffffff')
   const fontFamily = readToken(styles, '--dsw-font-family', 'system-ui, sans-serif')
+  // Follow the conversation's text size (the user's font-size setting): Mermaid's
+  // labels then read at the same size as the message they sit in. The token
+  // defaults to 14px in DSH (see --dsh-content-font-delta).
+  const fontSize = readToken(styles, '--dsh-content-font-size', '14px')
   return {
     dark,
     variables: {
       darkMode: dark,
       background: page,
       fontFamily,
-      fontSize: '13px',
+      fontSize,
       primaryColor: raised,
       primaryTextColor: label,
       primaryBorderColor: border,

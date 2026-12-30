@@ -32,7 +32,8 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
 - Both surfaces open at the diagram's natural width — the size Mermaid lays out
   for its type scale — and only shrink to the available width when that is
   wider (the message column for the card, the window for the viewer). Both
-  start at 100 %; a percentage is relative to that default size.
+  start at 100 %; a percentage is relative to that default size. Diagram text
+  uses the conversation's text size (`--dsh-content-font-size`).
 - While a reply is still streaming the fence keeps showing its source, because a
   half-written diagram body is not parseable. Empty fences do the same.
 - A block Mermaid cannot parse shows a localized error line above its source,
