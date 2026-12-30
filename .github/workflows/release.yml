@@ -7,6 +7,7 @@ name: release
 #   tunefun-dsh-mermaid-<version>.tgz   tunefun-dsh-tikz-<version>.tgz
 #   tunefun-dsh-custom-model-metadata-enrich-<version>.tgz
 #   tunefun-dsh-markdown-toc-<version>.tgz
+#   tunefun-dsh-chat-search-<version>.tgz
 #   tunefun-dsh-chatgpt-login-<version>.tgz
 #   tunefun-dsh-local-installer-<version>.tgz
 #   tunefun-dsh-path-enhancements-<version>.tgz
@@ -33,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chatgpt-login, packages/local-installer, packages/path-enhancements]
+        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chat-search, packages/chatgpt-login, packages/local-installer, packages/path-enhancements]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +58,10 @@ jobs:
         run: pnpm run build
       - name: Check Markdown TOC
         if: matrix.package == 'packages/markdown-toc'
+        working-directory: ${{ matrix.package }}
+        run: pnpm run check && pnpm run smoke
+      - name: Check chat search
+        if: matrix.package == 'packages/chat-search'
         working-directory: ${{ matrix.package }}
         run: pnpm run check && pnpm run smoke
       - name: Check ChatGPT Plus login

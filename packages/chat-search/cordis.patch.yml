@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-chat-search
+      name: '@tunefun/dsh-chat-search'

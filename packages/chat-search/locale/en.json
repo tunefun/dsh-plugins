@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chat search",
+    "description": "Find text in messages (AI replies and user messages) inside a conversation: press Ctrl+F (⌘F on macOS) in a main or side conversation (subagent, branched side chat, or a session dragged into the right sidebar) to open the find bar. No search button is added; click the target conversation's transcript or composer to focus it first. With text selected in the conversation body, the shortcut uses that selection as the query and starts on the selected occurrence without scrolling or jumping at all, like a browser; only Enter / Shift+Enter or the arrow buttons then navigate to other matches. Typing highlights every match and shows the count, and Esc closes. Searches the rendered AI replies and user messages (including steering and answers to your questions) of the owning conversation — not reasoning or tool details. Load earlier history first to search it. Folded replies that stay in the page are searched, and jumping to one asks DSH to expand it."
+  }
+}
