@@ -19,16 +19,16 @@ provider's card. The card gains a **ChatGPT Plus** panel with:
 - A live signed-in / signing-in state, the credential expiry, and the link to
   reopen the ChatGPT authorization page.
 - **Usage** — while signed in, shows the plan name and the 5-hour / weekly
-  Codex usage windows with the percent used and reset time. The settings panel
+  Codex usage windows with the remaining percent and reset time. The settings panel
   has the full view; a compact Codex-style circular **ChatGPT quota** button
   (two ring arcs around a diamond) sits beside the account row at the sidebar
   foot and opens the same details on click. Like Codex, the top arc shows the
   5-hour window's remaining percentage and the longer bottom arc shows the
   weekly remaining percentage. Its tooltip and accessible label carry the
-  summary. It is fixed over that row instead of adding another footer row, so
-  the workspace/session list keeps its height; it hides when the sidebar
-  collapses to the icon rail. The details card is centered directly above the
-  button.
+  remaining-percentage summary. It is fixed over that row instead of adding
+  another footer row, so the workspace/session list keeps its height; it hides
+  when the sidebar collapses to the icon rail. The details card is centered
+  directly above the button.
 
 The panel is not a second model provider. It drives the authorization flow
 that `@deepseek-ai/dsh-llm-pi-ai` already registers for the `openai-codex`
@@ -121,10 +121,12 @@ Build output (`lib/`) and packed archives (`dist/`) are ignored by git.
   refreshes that grant through `ctx.credentials.modifyRecord` when needed, and
   caches a successful snapshot for 60 seconds. Only the plan name, window
   duration, used percent, reset time, and limit-reached flag reach the browser;
-  account identifiers, e-mail addresses, tokens, and the raw response stay in
-  the Host. Additional model-specific limits and credits are not shown. While
-  the plugin is loaded, the sidebar button refreshes the usage about once a
-  minute; the Host's cache keeps that from multiplying backend requests.
+  the UI displays the complement as remaining percent in the tooltip, card bars,
+  and settings panel. Account identifiers, e-mail addresses, tokens, and the raw
+  response stay in the Host. Additional model-specific limits and credits are
+  not shown. While the plugin is loaded, the sidebar button refreshes the usage
+  about once a minute; the Host's cache keeps that from multiplying backend
+  requests.
 - One attempt can run at a time (the authorization seam enforces this). A new
   attempt gets a fresh state snapshot, and `Cancel sign-in` withdraws it
   through `ctx.authorization.cancel`. An abandoned attempt also times out

@@ -321,6 +321,14 @@ interface UsagePanelProps {
 }
 
 /**
+ * @param window - one usage window, with the backend's used percentage.
+ * @returns the clamped remaining percentage Codex shows in its usage UI.
+ */
+function usagePercentRemaining(window: UsageWindowView): number {
+  return Math.max(0, Math.min(100, 100 - window.usedPercent))
+}
+
+/**
  * Render ChatGPT subscription usage: plan, one row per returned limit window,
  * and its reset time. The host returns only percentages and durations.
  */
@@ -352,13 +360,13 @@ function UsagePanel({ usage, error, retry, t }: UsagePanelProps) {
         {usage.windows.length === 0
           ? <p className="tfl-usage-message">{t('usageNoData')}</p>
           : usage.windows.map((window, index) => {
-              const percent = Math.max(0, Math.min(100, Math.round(window.usedPercent)))
+              const percent = Math.round(usagePercentRemaining(window))
               const label = usageWindowLabel(window, t)
               return (
                 <div className="tfl-usage-row" key={`${window.windowSeconds}-${index}`}>
                   <div className="tfl-usage-row-head">
                     <span className="tfl-usage-window">{label}</span>
-                    <span className="tfl-usage-value">{t('usageUsed').replace('{percent}', String(percent))}</span>
+                    <span className="tfl-usage-value">{t('usageRemaining').replace('{percent}', String(percent))}</span>
                   </div>
                   <div
                     className="tfl-meter"
@@ -407,8 +415,8 @@ function usageShortSummary(windows: readonly UsageWindowView[], t: Translate): s
     const label = window.windowSeconds === 18_000
       ? t('usageShortFiveHour')
       : window.windowSeconds === 604_800 ? t('usageShortWeekly') : t('usageShortWindow')
-    const percent = Math.max(0, Math.min(100, Math.round(window.usedPercent)))
-    return `${label} ${percent}%`
+    const percent = Math.round(usagePercentRemaining(window))
+    return `${label} ${t('usageRemaining').replace('{percent}', String(percent))}`
   }).join(' · ')
 }
 
@@ -422,15 +430,17 @@ const USAGE_RING_FULL_PATH = 'M16 3.5A12.5 12.5 0 1 1 16 28.5A12.5 12.5 0 1 1 16
  * arc; with only one recognized window Codex draws one full ring.
  */
 function usageRingRemaining(windows: readonly UsageWindowView[]): { readonly primary: number; readonly secondary: number | undefined } {
-  const remaining = (window: UsageWindowView): number => Math.max(0, Math.min(100, 100 - window.usedPercent))
   const fiveHour = windows.find(window => Math.abs(window.windowSeconds - 18_000) <= 60)
   const weekly = windows.find(window => Math.abs(window.windowSeconds - 604_800) <= 60)
   if (fiveHour !== undefined) {
-    return { primary: remaining(fiveHour), secondary: weekly === undefined ? undefined : remaining(weekly) }
+    return {
+      primary: usagePercentRemaining(fiveHour),
+      secondary: weekly === undefined ? undefined : usagePercentRemaining(weekly),
+    }
   }
-  if (weekly !== undefined) return { primary: remaining(weekly), secondary: undefined }
+  if (weekly !== undefined) return { primary: usagePercentRemaining(weekly), secondary: undefined }
   const fallback = windows[0]
-  return { primary: fallback === undefined ? 0 : remaining(fallback), secondary: undefined }
+  return { primary: fallback === undefined ? 0 : usagePercentRemaining(fallback), secondary: undefined }
 }
 
 /**

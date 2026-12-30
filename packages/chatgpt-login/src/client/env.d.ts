@@ -60,7 +60,7 @@ export type ChatGptLoginLocaleKey =
   | 'usageFiveHour'
   | 'usageWeekly'
   | 'usageWindow'
-  | 'usageUsed'
+  | 'usageRemaining'
   | 'usageResets'
   | 'usageBadgeLabel'
   | 'usageBadgeError'
