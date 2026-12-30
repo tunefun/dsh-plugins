@@ -44,7 +44,7 @@
 
 **请先停用旧版个性化页面「Markdown 自动目录」。** 旧版和本插件的标识不同，同时启用会出现重复的目录标签页和按钮。
 
-1. 从 [GitHub Releases](https://github.com/tunefun/dsh-plugins/releases) 中选择包含 `tunefun-dsh-markdown-toc-1.0.0.tgz` 的版本下载安装包，或[在本地打包](#构建与打包)。
+1. 从 [GitHub Releases](https://github.com/tunefun/dsh-plugins/releases) 中选择包含 `tunefun-dsh-markdown-toc-<version>.tgz` 的版本下载安装包（`<version>` 与包的 `package.json` 版本一致），或[在本地打包](#构建与打包)。
 2. 在 DSH 打开「插件 → 添加插件」，填写安装包的绝对路径。
 3. 启用 `@tunefun/dsh-markdown-toc`，刷新页面。
 
@@ -63,6 +63,6 @@ pnpm run smoke
 pnpm run pack
 ```
 
-1.0.0 版的产物位于本包的 `dist/tunefun-dsh-markdown-toc-1.0.0.tgz`。
+`pnpm run pack` 会读取 `package.json` 的 `version`，在本包生成 `dist/tunefun-dsh-markdown-toc-<version>.tgz`。
 [仓库发布流程](../../README.zh.md#发布)用同一个 Git 标签发布所有包，安装包文件名保留插件自己的版本号。
 下载后可对照同次发布的 `SHA256SUMS` 校验文件。

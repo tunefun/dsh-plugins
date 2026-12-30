@@ -78,9 +78,10 @@ second model response, or add an outline to exported Markdown.
 page and this package have different IDs. Enabling both creates duplicate tabs
 and buttons.
 
-1. Download `tunefun-dsh-markdown-toc-1.0.0.tgz` from a
+1. Download `tunefun-dsh-markdown-toc-<version>.tgz` from a
    [GitHub release](https://github.com/tunefun/dsh-plugins/releases) that lists
-   it, or [build the archive](#build-and-package) locally.
+   it, where `<version>` matches the package's `package.json`, or
+   [build the archive](#build-and-package) locally.
 2. In DSH, open **Plugins → Add plugin** and enter the archive's absolute path.
 3. Enable `@tunefun/dsh-markdown-toc` and reload the page.
 
@@ -102,7 +103,8 @@ pnpm run smoke
 pnpm run pack
 ```
 
-Version 1.0.0 produces `dist/tunefun-dsh-markdown-toc-1.0.0.tgz` in this package.
+`pnpm run pack` writes `dist/tunefun-dsh-markdown-toc-<version>.tgz` in this
+package, using the `version` field from `package.json`.
 The [repository release workflow](../../README.md#releases) uses a shared Git
 tag for all packages. The archive name uses this package's version, not the
 tag. Check its digest against the release's `SHA256SUMS`.
