@@ -1,12 +1,14 @@
 import * as React from 'react'
 import { FloatingButton } from './FloatingButton'
 import { sideOverlayLayer } from './geometry'
-import { Icon } from './Icon'
-import { PinIcon, SidebarIcon, SplitIcon } from './ModeIcons'
+import { DockIcon, PinIcon } from './ModeIcons'
 import { OutlinePanel } from './OutlinePanel'
+import { outlineToolbarCss } from './OutlineToolbar'
+import { readFloatingSize, writeFloatingSize } from './sidePreference'
 import type { Cleanup, LocaleKey, State } from './types'
 
 type Translate = (key: LocaleKey) => string
+type ResizeDirection = 'left' | 'right' | 'top' | 'bottom' | 'corner'
 type Props = {
   root: HTMLElement
   value: State
@@ -18,6 +20,7 @@ type Props = {
   pinned: boolean
   onTogglePinned: () => void
   dockLabel: string
+  dockTitle: string
   onDock: () => void
   layer: 'main' | 'side'
 }
@@ -37,6 +40,7 @@ export function FloatingOutline({
   pinned,
   onTogglePinned,
   dockLabel,
+  dockTitle,
   onDock,
   layer,
 }: Props) {
@@ -44,6 +48,7 @@ export function FloatingOutline({
   const drag = React.useRef<{ left: number; top: number } | null>(null)
   const positionRef = React.useRef<() => void>(() => {})
   const stopDrag = React.useRef<Cleanup | undefined>(undefined)
+  const sizeRef = React.useRef<{ width: number; height: number } | null>(null)
   const programmaticScrollTop = React.useRef<number | null>(null)
   const close = React.useRef(onClose)
   close.current = onClose
@@ -66,15 +71,22 @@ export function FloatingOutline({
     const el = drawer.current!
     const win = root.ownerDocument.defaultView!
     const composer = root.querySelector('[data-composer-seat]')
+    sizeRef.current = readFloatingSize(root, layer) ?? null
     function position() {
       const box = root.getBoundingClientRect()
       const edge = composer?.getBoundingClientRect().top
       const bottom = edge !== undefined && edge > box.top ? Math.min(edge, box.bottom) : box.bottom
       const rawWidth = Math.min(280, box.width - 24, Math.max(200, box.width * 0.52))
       const availableHeight = bottom - box.top - 24
-      el.hidden = rawWidth < 160 || availableHeight < 140
-      const width = Math.max(160, rawWidth)
-      const height = Math.max(140, Math.min(availableHeight, 420))
+      const rawAvailableWidth = box.width - 16
+      const availableWidth = Math.max(160, rawAvailableWidth)
+      el.hidden = rawAvailableWidth < 160 || availableHeight < 140
+      const preferred = sizeRef.current
+      const width = Math.min(availableWidth, Math.max(160, preferred?.width ?? rawWidth))
+      const height = Math.min(
+        Math.max(140, availableHeight),
+        Math.max(140, preferred?.height ?? Math.max(140, Math.min(availableHeight, 420))),
+      )
       const minLeft = box.left + 8
       const maxLeft = Math.max(minLeft, box.right - width - 8)
       const minTop = box.top + 8
@@ -174,53 +186,133 @@ export function FloatingOutline({
     event.preventDefault()
   }
 
+  function startResize(event: React.PointerEvent<HTMLElement>, direction: ResizeDirection) {
+    if (event.button !== 0) return
+    const el = drawer.current
+    const win = root.ownerDocument.defaultView
+    if (!el || !win) return
+    const rect = el.getBoundingClientRect()
+    const start = {
+      x: event.clientX,
+      y: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    }
+    stopDrag.current?.()
+    drag.current = { left: rect.left, top: rect.top }
+    sizeRef.current = { width: rect.width, height: rect.height }
+    const move = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - start.x
+      const dy = moveEvent.clientY - start.y
+      const resizeWidth = direction === 'left' || direction === 'right' || direction === 'corner'
+      const resizeHeight = direction === 'top' || direction === 'bottom' || direction === 'corner'
+      if (direction === 'left') drag.current = { left: start.left + dx, top: start.top }
+      else if (direction === 'top') drag.current = { left: start.left, top: start.top + dy }
+      sizeRef.current = {
+        width: resizeWidth ? (direction === 'left' ? start.width - dx : start.width + dx) : start.width,
+        height: resizeHeight ? (direction === 'top' ? start.height - dy : start.height + dy) : start.height,
+      }
+      positionRef.current()
+    }
+    const stop = () => {
+      win.removeEventListener('pointermove', move)
+      win.removeEventListener('pointerup', stop)
+      win.removeEventListener('pointercancel', stop)
+      stopDrag.current = undefined
+      const width = Number.parseFloat(el.style.width)
+      const height = Number.parseFloat(el.style.height)
+      if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+        writeFloatingSize(root, layer, { width, height })
+      }
+    }
+    win.addEventListener('pointermove', move)
+    win.addEventListener('pointerup', stop)
+    win.addEventListener('pointercancel', stop)
+    stopDrag.current = stop
+    event.preventDefault()
+  }
+
   if (!open) {
     return value && 'items' in value ? (
       <FloatingButton root={root} label={t('open')} reopen={onOpen} layer={layer} />
     ) : null
   }
   return (
-    <aside ref={drawer} className="toc-side-tunefun" aria-label={t('title')}>
+    <aside ref={drawer} className="toc-side-tunefun toc-outline" aria-label={t('title')}>
       <style>{`
-        .toc-side-tunefun{position:fixed;z-index:15;display:flex;flex-direction:column;min-height:0;overflow:hidden;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-secondary) 20%,transparent);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px #0003}
-        .toc-side-tunefun>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:10px 8px 8px 14px;font-size:13px;font-weight:600;border-bottom:1px solid color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent)}
-        .toc-side-tunefun>header>span{display:inline-flex;align-items:center;gap:6px}
-        .toc-side-tunefun>header>div{display:inline-flex;align-items:center;gap:2px}
-        .toc-side-tunefun>header button{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:18px;line-height:1;cursor:pointer}
-        .toc-side-tunefun>header button:is(:hover,:focus-visible){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-        .toc-side-tunefun>header button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary)}
-        .toc-side-tunefun>header button.toc-side-toggle[aria-pressed="true"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-primary)}
-        .toc-side-tunefun>nav{min-height:0;padding-top:6px}
+        .toc-side-tunefun{position:fixed;z-index:15;display:flex;flex-direction:column;min-height:0;overflow:visible;border-radius:12px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-secondary) 20%,transparent);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px #0003}
+        .toc-side-drag{position:absolute;z-index:5;top:0;left:50%;width:24px;height:12px;margin-left:-12px;cursor:grab;touch-action:none;user-select:none}
+        .toc-side-drag::after{content:"";position:absolute;left:50%;top:4px;width:16px;height:3px;margin-left:-8px;border-radius:3px;background:var(--dsw-alias-label-secondary);opacity:0;transition:opacity .12s}
+        .toc-side-drag:is(:hover,:active)::after{opacity:.65}
+        .toc-side-resize{position:absolute;z-index:4;touch-action:none;user-select:none}
+        .toc-side-resize-left{top:14px;bottom:14px;left:-8px;width:8px;cursor:ew-resize}
+        .toc-side-resize-right{top:14px;bottom:14px;right:-8px;width:8px;cursor:ew-resize}
+        .toc-side-resize-top{top:-8px;left:14px;right:14px;height:8px;cursor:ns-resize}
+        .toc-side-resize-bottom{left:14px;right:14px;bottom:-8px;height:8px;cursor:ns-resize}
+        .toc-side-resize-corner{right:-8px;bottom:-8px;width:18px;height:18px;cursor:nwse-resize}
+        ${outlineToolbarCss}
       `}</style>
-      <header
-        title={t('dragTitle')}
-        onPointerDown={startDrag}
-        style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
-      >
-        <span>
-          <Icon />
-          {t('title')}
-        </span>
-        <div>
-          <button
-            type="button"
-            className="toc-side-toggle"
-            title={pinned ? t('unpinTitle') : t('pinTitle')}
-            aria-label={t('pin')}
-            aria-pressed={pinned}
-            onClick={onTogglePinned}
-          >
-            <PinIcon />
-          </button>
-          <button type="button" title={dockLabel} aria-label={dockLabel} onClick={onDock}>
-            {layer === 'side' ? <SplitIcon /> : <SidebarIcon />}
-          </button>
-          <button type="button" title={t('close')} aria-label={t('close')} onClick={onClose}>
-            ×
-          </button>
-        </div>
-      </header>
       <OutlinePanel value={value} t={t} jump={handleJump} style={{ height: 'auto', flex: 1 }} />
+      <div className="toc-side-drag" title={t('dragTitle')} onPointerDown={startDrag} />
+      <div className="toc-tools">
+        <button
+          type="button"
+          className="toc-side-toggle"
+          title={pinned ? t('unpinTitle') : t('pinTitle')}
+          aria-label={t('pin')}
+          aria-pressed={pinned}
+          onClick={onTogglePinned}
+        >
+          <PinIcon />
+        </button>
+        <button type="button" title={dockTitle} aria-label={dockLabel} onClick={onDock}>
+          <DockIcon />
+        </button>
+        <button type="button" title={t('close')} aria-label={t('close')} onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <div
+        className="toc-side-resize toc-side-resize-left"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('resize')}
+        title={t('resizeTitle')}
+        onPointerDown={(event) => startResize(event, 'left')}
+      />
+      <div
+        className="toc-side-resize toc-side-resize-right"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('resize')}
+        title={t('resizeTitle')}
+        onPointerDown={(event) => startResize(event, 'right')}
+      />
+      <div
+        className="toc-side-resize toc-side-resize-top"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('resize')}
+        title={t('resizeTitle')}
+        onPointerDown={(event) => startResize(event, 'top')}
+      />
+      <div
+        className="toc-side-resize toc-side-resize-bottom"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('resize')}
+        title={t('resizeTitle')}
+        onPointerDown={(event) => startResize(event, 'bottom')}
+      />
+      <div
+        className="toc-side-resize toc-side-resize-corner"
+        role="separator"
+        aria-label={t('resize')}
+        title={t('resizeTitle')}
+        onPointerDown={(event) => startResize(event, 'corner')}
+      />
     </aside>
   )
 }

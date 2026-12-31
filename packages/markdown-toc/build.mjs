@@ -16,7 +16,9 @@ await build({
   bundle: true,
   minify: true,
   charset: 'utf8',
-  external: ['react'],
-  banner: { js: `window.__ModuleLoader__.load({id:${JSON.stringify(name)},factory(require){const module={exports:{}};` },
+  external: ['react', 'react-dom'],
+  banner: {
+    js: `window.__ModuleLoader__.load({id:${JSON.stringify(name)},factory(require){const module={exports:{}};`,
+  },
   footer: { js: 'return module.exports;}});' },
 })

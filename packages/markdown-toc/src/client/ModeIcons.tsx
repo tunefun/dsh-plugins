@@ -8,16 +8,7 @@ const base = {
   'aria-hidden': true,
 } as const
 
-export function SplitIcon() {
-  return (
-    <svg {...base}>
-      <rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M10 4v12" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  )
-}
-
-export function SidebarIcon() {
+export function DockIcon() {
   return (
     <svg {...base}>
       <rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" strokeWidth="1.6" />

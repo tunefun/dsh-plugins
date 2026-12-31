@@ -1,44 +1,24 @@
 import type { SessionId } from './types'
 
-const PREFIX = '@tunefun/dsh-markdown-toc:side:'
-const PINNED = '@tunefun/dsh-markdown-toc:pinned'
+export type OpenMode = 'docked' | 'floating'
+type Area = 'main' | 'side'
+export type FloatingSize = { width: number; height: number }
+
 const MAIN_MODE = '@tunefun/dsh-markdown-toc:mode:main'
 const SIDE_MODE = '@tunefun/dsh-markdown-toc:mode:side'
-const MAIN_FLOATING = '@tunefun/dsh-markdown-toc:main-floating:'
-const SIDE_PANE = '@tunefun/dsh-markdown-toc:side-pane:'
-const PANE_TOKEN = '@tunefun/dsh-markdown-toc:pane-token:'
-export type MainMode = 'sidebar' | 'floating'
-export type SideMode = 'floating' | 'split'
-export type StoredPaneBinding = { token: string; tabId: string; host: string }
+const PINNED = '@tunefun/dsh-markdown-toc:pinned'
+const OPEN = '@tunefun/dsh-markdown-toc:open:'
+const DOCK_WIDTH = '@tunefun/dsh-markdown-toc:size:dock:'
+const FLOATING_SIZE = '@tunefun/dsh-markdown-toc:size:floating:'
+
 let pinned: boolean | undefined
-let mainMode: MainMode | undefined
-let sideMode: SideMode | undefined
 const pinnedListeners = new Set<() => void>()
-const mainFloatingListeners = new Set<() => void>()
-const mainFloatingMemory = new Set<SessionId>()
 
 function storage(root: HTMLElement): Storage | undefined {
   try {
     return root.ownerDocument.defaultView?.sessionStorage
   } catch {
     return undefined
-  }
-}
-
-/** An embedded chat has no native outline tab; remember its own drawer in this window. */
-export function readSideOpen(root: HTMLElement, id: SessionId): boolean {
-  try {
-    return storage(root)?.getItem(PREFIX + id) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function writeSideOpen(root: HTMLElement, id: SessionId, open: boolean) {
-  try {
-    storage(root)?.setItem(PREFIX + id, open ? '1' : '0')
-  } catch {
-    // Private or disabled storage must not prevent in-memory operation.
   }
 }
 
@@ -78,113 +58,100 @@ export function subscribePinned(listener: () => void) {
   }
 }
 
-export function readMainMode(root: HTMLElement): MainMode {
-  if (mainMode === undefined) {
-    try {
-      mainMode = preferenceStorage(root)?.getItem(MAIN_MODE) === 'floating' ? 'floating' : 'sidebar'
-    } catch {
-      mainMode = 'sidebar'
-    }
+/** Main Chat defaults to the in-conversation dock. */
+export function readMainMode(root: HTMLElement): OpenMode {
+  try {
+    return preferenceStorage(root)?.getItem(MAIN_MODE) === 'floating' ? 'floating' : 'docked'
+  } catch {
+    return 'docked'
   }
-  return mainMode
 }
 
-export function writeMainMode(root: HTMLElement, mode: MainMode) {
-  mainMode = mode
+/** Side conversations default to floating. */
+export function readSideMode(root: HTMLElement): OpenMode {
   try {
-    preferenceStorage(root)?.setItem(MAIN_MODE, mode)
+    const raw = preferenceStorage(root)?.getItem(SIDE_MODE)
+    return raw === 'docked' ? 'docked' : 'floating'
+  } catch {
+    return 'floating'
+  }
+}
+
+export function writeMode(root: HTMLElement, area: Area, mode: OpenMode) {
+  try {
+    preferenceStorage(root)?.setItem(area === 'main' ? MAIN_MODE : SIDE_MODE, mode)
   } catch {
     // The mode still applies for this mount when storage is unavailable.
   }
 }
 
-export function readSideMode(root: HTMLElement): SideMode {
-  if (sideMode === undefined) {
-    try {
-      sideMode = preferenceStorage(root)?.getItem(SIDE_MODE) === 'split' ? 'split' : 'floating'
-    } catch {
-      sideMode = 'floating'
-    }
-  }
-  return sideMode
-}
-
-export function writeSideMode(root: HTMLElement, mode: SideMode) {
-  sideMode = mode
+export function readDockWidth(root: HTMLElement, area: Area): number | undefined {
   try {
-    preferenceStorage(root)?.setItem(SIDE_MODE, mode)
+    const raw = preferenceStorage(root)?.getItem(DOCK_WIDTH + area)
+    if (raw === null || raw === undefined) return undefined
+    const width = Number(raw)
+    return Number.isFinite(width) && width > 0 ? width : undefined
   } catch {
-    // The mode still applies for this mount when storage is unavailable.
+    return undefined
   }
 }
 
-/** Whether a main conversation currently has its custom floating directory open. */
-export function readMainFloating(root: HTMLElement, id: SessionId): boolean {
-  if (mainFloatingMemory.has(id)) return true
+export function writeDockWidth(root: HTMLElement, area: Area, width: number) {
   try {
-    return storage(root)?.getItem(MAIN_FLOATING + id) === '1'
+    preferenceStorage(root)?.setItem(DOCK_WIDTH + area, String(Math.round(width)))
   } catch {
-    return false
+    // The width still applies for this mount when storage is unavailable.
   }
 }
 
-export function writeMainFloating(root: HTMLElement, id: SessionId, open: boolean) {
-  const changed = readMainFloating(root, id) !== open
-  if (open) mainFloatingMemory.add(id)
-  else mainFloatingMemory.delete(id)
+export function readFloatingSize(root: HTMLElement, area: Area): FloatingSize | undefined {
   try {
-    if (open) storage(root)?.setItem(MAIN_FLOATING + id, '1')
-    else storage(root)?.removeItem(MAIN_FLOATING + id)
-  } catch {
-    // Keep the in-memory React state usable even without session storage.
-  }
-  if (changed) for (const listener of mainFloatingListeners) listener()
-}
-
-export function subscribeMainFloating(listener: () => void) {
-  mainFloatingListeners.add(listener)
-  return () => {
-    mainFloatingListeners.delete(listener)
-  }
-}
-
-export function readSidePaneBinding(root: HTMLElement, id: SessionId): StoredPaneBinding | undefined {
-  try {
-    const raw = storage(root)?.getItem(SIDE_PANE + id)
+    const raw = preferenceStorage(root)?.getItem(FLOATING_SIZE + area)
     if (!raw) return undefined
-    const value = JSON.parse(raw) as Partial<StoredPaneBinding>
-    if (
-      typeof value.token !== 'string' ||
-      typeof value.tabId !== 'string' ||
-      typeof value.host !== 'string'
-    ) {
-      return undefined
-    }
-    return { token: value.token, tabId: value.tabId, host: value.host }
+    const size = JSON.parse(raw) as Partial<FloatingSize>
+    return typeof size.width === 'number' &&
+      Number.isFinite(size.width) &&
+      size.width > 0 &&
+      typeof size.height === 'number' &&
+      Number.isFinite(size.height) &&
+      size.height > 0
+      ? { width: size.width, height: size.height }
+      : undefined
   } catch {
     return undefined
   }
 }
 
-export function writeSidePaneBinding(
-  root: HTMLElement,
-  id: SessionId,
-  binding: StoredPaneBinding | undefined,
-) {
+export function writeFloatingSize(root: HTMLElement, area: Area, size: FloatingSize) {
   try {
-    if (binding) {
-      storage(root)?.setItem(SIDE_PANE + id, JSON.stringify(binding))
-      storage(root)?.setItem(PANE_TOKEN + binding.host + ':' + binding.tabId, binding.token)
-    } else storage(root)?.removeItem(SIDE_PANE + id)
+    preferenceStorage(root)?.setItem(
+      FLOATING_SIZE + area,
+      JSON.stringify({ width: Math.round(size.width), height: Math.round(size.height) }),
+    )
   } catch {
-    // Native pane membership remains authoritative for this mount.
+    // The size still applies for this mount when storage is unavailable.
   }
 }
 
-export function readPaneToken(root: HTMLElement, host: string, tabId: string) {
+/** Actual open mode for one conversation. Preferred mode is consulted only when reopening. */
+export function readOpenMode(root: HTMLElement, area: Area, id: SessionId): OpenMode | undefined {
   try {
-    return storage(root)?.getItem(PANE_TOKEN + host + ':' + tabId) ?? undefined
+    const session = storage(root)
+    if (!session) return undefined
+    const raw = session.getItem(OPEN + area + ':' + id)
+    return raw === 'docked' || raw === 'floating' ? raw : undefined
   } catch {
     return undefined
+  }
+}
+
+export function writeOpenMode(root: HTMLElement, area: Area, id: SessionId, mode: OpenMode | undefined) {
+  try {
+    const session = storage(root)
+    if (!session) return
+    if (mode) session.setItem(OPEN + area + ':' + id, mode)
+    else session.removeItem(OPEN + area + ':' + id)
+  } catch {
+    // The open mode still applies for this mount when storage is unavailable.
   }
 }

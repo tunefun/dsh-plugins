@@ -1,49 +1,20 @@
 import * as React from 'react'
-import { Icon } from './Icon'
 import type { LocaleKey, State } from './types'
 
 type Translate = (key: LocaleKey) => string
-
-export function Title({ t }: { t: Translate }) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <Icon />
-      {t('title')}
-    </span>
-  )
-}
 
 type Props = {
   value: State
   t: Translate
   jump: (el: HTMLElement) => void
   style?: React.CSSProperties
-  action?: { label: string; title: string; icon?: React.ReactNode; onClick: () => void }
 }
 
-const actionStyle = `
-  .toc-shell-tunefun{position:relative;display:flex;flex-direction:column;height:100%;min-height:0}
-  .toc-float-action{position:absolute;z-index:1;top:8px;right:8px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;line-height:1;cursor:pointer;opacity:.78}
-  .toc-float-action:is(:hover,:focus-visible){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-  .toc-float-action:focus-visible{outline:2px solid var(--dsw-alias-brand-primary)}
-`
-
-export function OutlinePanel({ value, t, jump, style, action }: Props) {
+export function OutlinePanel({ value, t, jump, style }: Props) {
   const nav = React.useRef<HTMLElement>(null)
   const outline = value && 'items' in value ? value : null
   const active = outline?.active ?? -1
   const row = value?.row
-  const actionButton = action ? (
-    <button
-      type="button"
-      className="toc-float-action"
-      title={action.title}
-      aria-label={action.label}
-      onClick={action.onClick}
-    >
-      {action.icon ?? action.label}
-    </button>
-  ) : null
   React.useLayoutEffect(() => {
     const box = nav.current
     const selected = box?.querySelector('[aria-current]')
@@ -58,7 +29,6 @@ export function OutlinePanel({ value, t, jump, style, action }: Props) {
     <p
       style={{
         padding: 16,
-        paddingInlineEnd: action ? 42 : 16,
         margin: 0,
         color: 'var(--dsw-alias-label-secondary)',
       }}
@@ -82,7 +52,7 @@ export function OutlinePanel({ value, t, jump, style, action }: Props) {
           aria-current={i === outline.active ? 'location' : undefined}
           style={{
             paddingInlineStart: 12 + (level - 1) * 14,
-            paddingInlineEnd: action ? 34 : 10,
+            paddingInlineEnd: 10,
             fontWeight: i === outline.active || level < 3 ? 600 : 400,
           }}
           onClick={() => jump(el)}
@@ -94,8 +64,7 @@ export function OutlinePanel({ value, t, jump, style, action }: Props) {
   )
   return (
     <div className="toc-shell-tunefun" style={style}>
-      <style>{actionStyle}</style>
-      {actionButton}
+      <style>{`.toc-shell-tunefun{position:relative;display:flex;flex-direction:column;height:100%;min-height:0}`}</style>
       {content}
     </div>
   )
