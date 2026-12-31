@@ -1,6 +1,7 @@
 import * as React from 'react'
+import { FloatIcon } from './ModeIcons'
 import { OutlinePanel } from './OutlinePanel'
-import { readSidePane, subscribeSidePane } from './sidePane'
+import { readSidePane, requestSidePaneFloat, subscribeSidePane } from './sidePane'
 import type { LocaleKey } from './types'
 
 type Props = {
@@ -26,5 +27,17 @@ export function SidePaneBody({ t, useTabInfo }: Props) {
   if (value === undefined) {
     return <p style={{ padding: 16, color: 'var(--dsw-alias-label-secondary)' }}>{t('gone')}</p>
   }
-  return <OutlinePanel value={value} t={t} jump={jump} />
+  return (
+    <OutlinePanel
+      value={value}
+      t={t}
+      jump={jump}
+      action={{
+        label: t('float'),
+        title: t('floatTitle'),
+        icon: <FloatIcon />,
+        onClick: () => requestSidePaneFloat(token),
+      }}
+    />
+  )
 }
