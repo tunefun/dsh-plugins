@@ -19,6 +19,11 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
 - The surrounding card copies the shipped code block: the same block radius,
   banner strip, and 16 px inset, with a `Mermaid` label and a `Copy source`
   action. The card shows `Rendering diagram…` while the Mermaid chunk loads.
+- A `Copy` dropdown offers the source, `Copy SVG` (the markup, serialized as
+  well-formed XML) and `Copy image` (a PNG raster up to 2× its natural size, at
+  most 4096 px, on the clipboard). A `Save as` dropdown downloads the source, SVG,
+  or PNG file. Both sit in the card and the full-screen viewer; copy reports
+  copied/failed.
 - The banner carries zoom controls (`− 100% +`, then `Fit` once the scale leaves
   100 %) and a `Full screen` action. Steps run from 25 % (shrink) to 300 %
   (enlarge) and scale the vector artwork in place; a zoomed view scrolls inside

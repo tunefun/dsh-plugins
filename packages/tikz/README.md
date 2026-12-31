@@ -52,6 +52,9 @@ The card follows the Mermaid layer's model, so the two fence types behave alike:
 - A banner carries the `TikZ` label, zoom steps (`−` / level / `+`, plus **Fit** once
   the scale leaves 100 %), **Full screen**, and **Copy source** with copied/failed
   feedback.
+- A **Copy** dropdown offers SVG markup and a PNG raster (up to 2× natural size) on
+  the clipboard; **Save as** downloads the source, SVG, or PNG file. Both are in
+  the card and the viewer and report copied/failed.
 - The card and the full-screen viewer both open at the diagram's natural width (the
   best reading size) and only shrink to the available width when it is wider: the
   message width in the card, the window in the viewer. Zoom steps run from 25 % to

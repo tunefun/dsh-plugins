@@ -19,7 +19,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { ChangeEvent as ReactChangeEvent, CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode, RefObject } from 'react'
+import type { ChangeEvent as ReactChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode, RefObject } from 'react'
 import styles from './styles.module.css'
 import type { TikzLocaleKey } from './env.d.ts'
 
@@ -166,6 +166,13 @@ const EN = {
   copy: 'Copy source',
   copied: 'Copied',
   copyFailed: 'Copy failed',
+  copySvg: 'Copy SVG',
+  copyImage: 'Copy image',
+  copyAs: 'Copy',
+  saveAs: 'Save as',
+  saveSvg: 'SVG file',
+  savePng: 'PNG image',
+  saveSource: 'Source file',
   rendering: 'Rendering diagram…',
   diagram: 'TikZ diagram',
   zoomIn: 'Zoom in',
@@ -208,6 +215,13 @@ const ZH = {
   copy: '复制源码',
   copied: '已复制',
   copyFailed: '复制失败',
+  copySvg: '复制 SVG',
+  copyImage: '复制图片',
+  copyAs: '复制',
+  saveAs: '另存为',
+  saveSvg: 'SVG 文件',
+  savePng: 'PNG 图片',
+  saveSource: '源码文件',
   rendering: '正在渲染图表…',
   diagram: 'TikZ 示意图',
   zoomIn: '放大',
@@ -305,6 +319,202 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * The diagram's drawable size in CSS pixels: its display width and the height
+ * the viewBox aspect implies.
+ * @param svg - the rendered SVG markup.
+ * @returns the size, or null when the markup carries none.
+ */
+function svgSize(svg: string): { width: number; height: number } | null {
+  const width = displayWidth(svg)
+  const viewBox = /viewBox=(?<q>["'])(?<value>[^"']+)\k<q>/.exec(svg)
+  if (width === null || viewBox === null || viewBox.groups === undefined) return null
+  const parts = viewBox.groups.value.trim().split(/[\s,]+/).map(Number)
+  const boxWidth = parts[2]
+  const boxHeight = parts[3]
+  if (parts.length !== 4 || boxWidth === undefined || boxHeight === undefined || !(boxWidth > 0) || !(boxHeight > 0)) return null
+  return { width, height: width * (boxHeight / boxWidth) }
+}
+
+/** Largest bitmap dimension a copied image is rasterized at, in pixels. */
+const COPY_IMAGE_MAX_PIXELS = 4096
+
+/**
+ * Serialize a rendered SVG to well-formed XML that opens as a file. The HTML
+ * parser treats void HTML tags in foreignObject labels (a `<br>` without a
+ * slash) leniently, but an XML parser — a saved .svg file, or the SVG image
+ * loaded for rasterizing — does not. Round-tripping through the DOM and
+ * XMLSerializer closes those tags and redeclares the namespaces.
+ * @param svg - the rendered SVG markup.
+ * @returns well-formed SVG markup.
+ */
+function standaloneSvg(svg: string): string {
+  const host = document.createElement('div')
+  host.innerHTML = svg
+  const root = host.querySelector('svg')
+  if (root === null) return svg
+  return new XMLSerializer().serializeToString(root)
+}
+
+/**
+ * Rasterize one SVG string to a PNG blob, at up to twice its natural size.
+ * @param svg - the markup to draw.
+ * @returns the PNG blob.
+ */
+async function svgToPng(svg: string): Promise<Blob> {
+  const size = svgSize(svg)
+  if (size === null) throw new Error('the diagram has no size')
+  const scale = Math.min(2, COPY_IMAGE_MAX_PIXELS / Math.max(size.width, size.height))
+  // A data: URL, not a blob: URL: Chromium taints a canvas that draws an SVG
+  // image containing foreignObject from a blob URL; a data: URL is not tainted.
+  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(standaloneSvg(svg))}`
+  const image = new Image()
+  image.decoding = 'async'
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('the diagram image could not be loaded'))
+    image.src = url
+  })
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(size.width * scale))
+  canvas.height = Math.max(1, Math.round(size.height * scale))
+  const context = canvas.getContext('2d')
+  if (context === null) throw new Error('the canvas is unavailable')
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob === null) reject(new Error('the diagram image could not be encoded'))
+      else resolve(blob)
+    }, 'image/png')
+  })
+}
+
+/**
+ * Put a PNG rendering of the diagram on the clipboard. The raster promise is
+ * handed to ClipboardItem before the first await, so the click still counts as
+ * the user gesture the async clipboard requires.
+ * @param svg - the diagram markup.
+ * @returns whether the clipboard accepted the image.
+ */
+async function copyImage(svg: string): Promise<boolean> {
+  if (typeof ClipboardItem !== 'function' || typeof navigator.clipboard?.write !== 'function') return false
+  try {
+    const raster = svgToPng(svg)
+    raster.catch(() => { /* reported through clipboard.write below */ })
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': raster })])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Clipboard feedback for one copy button: idle (`null`), `copied`, or
+ * `failed`, cleared after a short moment.
+ * @returns the current feedback state and a reporter to call with the result.
+ */
+function useCopyFeedback(): { state: CopyState; show: (ok: boolean) => void } {
+  const [state, setState] = useState<CopyState>(null)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const show = useCallback((ok: boolean) => {
+    setState(ok ? 'copied' : 'failed')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => { setState(null) }, ok ? 1500 : 2500)
+  }, [])
+  return { state, show }
+}
+
+/**
+ * Hand one blob to the browser's download flow as a file.
+ * @param name - the suggested file name.
+ * @param blob - the content.
+ */
+function saveFile(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
+}
+
+/** One entry of a banner dropdown menu. */
+interface BannerMenuItem {
+  /** Localized text of the entry. */
+  readonly label: string
+  /** Action run when the entry is chosen. */
+  readonly onSelect: () => void
+}
+
+/**
+ * A small dropdown menu for the diagram banners: a trigger that shows the
+ * entries while open, closing on a choice, a press outside, or Escape.
+ * @param props - trigger label and entries.
+ * @returns the menu element.
+ */
+function BannerMenu({ label, items }: { label: string; items: readonly BannerMenuItem[] }): ReactNode {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLSpanElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (event: PointerEvent): void => {
+      const element = root.current
+      if (element !== null && event.target instanceof Node && element.contains(event.target)) return
+      setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => { document.removeEventListener('pointerdown', onPointerDown) }
+  }, [open])
+
+  return h(
+    'span',
+    {
+      className: styles.menuWrap,
+      ref: root,
+      'data-menu-open': open ? 'true' : undefined,
+      onKeyDown: (event: ReactKeyboardEvent<HTMLSpanElement>) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        event.stopPropagation()
+        setOpen(false)
+      },
+    },
+    h(
+      'button',
+      {
+        type: 'button',
+        className: styles.action,
+        'aria-haspopup': 'menu',
+        'aria-expanded': open,
+        onClick: () => { setOpen(value => !value) },
+      },
+      `${label} ▾`,
+    ),
+    open
+      ? h(
+        'span',
+        { className: styles.menu, role: 'menu' },
+        items.map(item => h(
+          'button',
+          {
+            key: item.label,
+            type: 'button',
+            role: 'menuitem',
+            className: styles.menuItem,
+            onClick: () => { setOpen(false); item.onSelect() },
+          },
+          item.label,
+        )),
+      )
+      : null,
+  )
 }
 
 /**
@@ -579,8 +789,7 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
   const url = useMemo(() => (code.trim() === '' ? null : routeUrl(`render/${encode(code)}`)), [code])
   const initial = url === null ? undefined : settled.get(url)
   const [state, setState] = useState<Outcome>(() => initial ?? { kind: 'pending' })
-  const [copyState, setCopyState] = useState<CopyState>(null)
-  const copyTimer = useRef(0)
+  const { state: copyState, show: showCopy } = useCopyFeedback()
   const canvas = useRef<HTMLDivElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(canvas)
   const renderId = useMemo(() => `dsh-tikz-${++renderSequence}`, [])
@@ -607,19 +816,35 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
     if (viewerValue !== null && viewerValue.owner === renderId) closeViewer()
   }, [renderId])
 
-  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
-
   useWheelZoom(canvas, step, state.kind === 'svg')
 
   const onCopy = useCallback(() => {
-    void copyText(code).then((ok) => {
-      setCopyState(ok ? 'copied' : 'failed')
-      window.clearTimeout(copyTimer.current)
-      copyTimer.current = window.setTimeout(() => {
-        setCopyState(null)
-      }, ok ? 1500 : 2500)
-    })
+    void copyText(code).then(showCopy)
+  }, [code, showCopy])
+
+  const onCopySvg = useCallback(() => {
+    if (state.kind === 'svg') void copyText(standaloneSvg(state.svg)).then(showCopy)
+  }, [state, showCopy])
+
+  const onCopyImage = useCallback(() => {
+    if (state.kind === 'svg') void copyImage(state.svg).then(showCopy)
+  }, [state, showCopy])
+
+  const onSaveSource = useCallback(() => {
+    saveFile('tikz-diagram.tex', new Blob([code], { type: 'text/plain;charset=utf-8' }))
   }, [code])
+
+  const onSaveSvg = useCallback(() => {
+    if (state.kind === 'svg') {
+      saveFile('tikz-diagram.svg', new Blob([standaloneSvg(state.svg)], { type: 'image/svg+xml;charset=utf-8' }))
+    }
+  }, [state])
+
+  const onSavePng = useCallback(() => {
+    if (state.kind === 'svg') {
+      void svgToPng(state.svg).then(blob => { saveFile('tikz-diagram.png', blob) }).catch(() => {})
+    }
+  }, [state])
 
   const onExpand = useCallback(() => {
     if (state.kind === 'svg') openViewer(renderId, state.svg)
@@ -670,9 +895,30 @@ function Diagram({ code, source, translate, streaming }: DiagramProps): ReactEle
           }, text(translate, 'expand'))
           : null,
         h(
-          'button',
-          { type: 'button', className: styles.action, onClick: onCopy, 'aria-live': 'polite' },
-          text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copy'),
+          'span',
+          { className: styles.outputGroup },
+          h(BannerMenu, {
+            label: text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copyAs'),
+            items: [
+              { label: text(translate, 'copy'), onSelect: onCopy },
+              ...(ready
+                ? [
+                  { label: text(translate, 'copySvg'), onSelect: onCopySvg },
+                  { label: text(translate, 'copyImage'), onSelect: onCopyImage },
+                ]
+                : []),
+            ],
+          }),
+          ready
+            ? h(BannerMenu, {
+              label: text(translate, 'saveAs'),
+              items: [
+                { label: text(translate, 'saveSource'), onSelect: onSaveSource },
+                { label: text(translate, 'saveSvg'), onSelect: onSaveSvg },
+                { label: text(translate, 'savePng'), onSelect: onSavePng },
+              ],
+            })
+            : null,
         ),
       ),
     ),
@@ -719,6 +965,16 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
   const drag = useRef<DragOrigin | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const { zoom, step, reset } = useCenteredZoom(body)
+
+  const { state: copyState, show: showCopy } = useCopyFeedback()
+  const onViewerCopySvg = useCallback(() => { void copyText(standaloneSvg(svg)).then(showCopy) }, [svg, showCopy])
+  const onViewerCopyImage = useCallback(() => { void copyImage(svg).then(showCopy) }, [svg, showCopy])
+  const onViewerSaveSvg = useCallback(() => {
+    saveFile('tikz-diagram.svg', new Blob([standaloneSvg(svg)], { type: 'image/svg+xml;charset=utf-8' }))
+  }, [svg])
+  const onViewerSavePng = useCallback(() => {
+    void svgToPng(svg).then(blob => { saveFile('tikz-diagram.png', blob) }).catch(() => {})
+  }, [svg])
 
   // Overview thumbnail: shown only while the diagram overflows the viewer body.
   // Clicking or dragging it recentres the main scroll surface on that point.
@@ -808,6 +1064,8 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        // An open banner menu closes itself on Escape; let its handler do that.
+        if (document.querySelector('[data-menu-open="true"]') !== null) return
         event.preventDefault()
         event.stopPropagation()
         closeViewer()
@@ -893,6 +1151,24 @@ function ViewerDialog({ svg, translate }: { readonly svg: string; readonly trans
           'span',
           { className: styles.actions },
           zoomControls(translate, zoom, step, reset),
+          h(
+            'span',
+            { className: styles.outputGroup },
+            h(BannerMenu, {
+              label: text(translate, copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'copyFailed' : 'copyAs'),
+              items: [
+                { label: text(translate, 'copySvg'), onSelect: onViewerCopySvg },
+                { label: text(translate, 'copyImage'), onSelect: onViewerCopyImage },
+              ],
+            }),
+            h(BannerMenu, {
+              label: text(translate, 'saveAs'),
+              items: [
+                { label: text(translate, 'saveSvg'), onSelect: onViewerSaveSvg },
+                { label: text(translate, 'savePng'), onSelect: onViewerSavePng },
+              ],
+            }),
+          ),
           h('button', {
             type: 'button',
             className: styles.action,
