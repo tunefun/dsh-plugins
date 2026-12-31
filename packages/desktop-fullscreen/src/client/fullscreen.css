@@ -1,0 +1,23 @@
+/* The preload hides the menu but leaves the inline 40px caption inset. */
+html[data-windows-titlebar]:fullscreen {
+  --dsh-windows-titlebar-height: 0px !important;
+}
+
+html:fullscreen :has(> [data-shell-bottom]) {
+  --dsh-windows-content-radius: 0px;
+}
+
+/* Align both 28px controls with the title at y=25, not the old caption. */
+html:fullscreen [data-sidebar-collapsed]:has(> [data-shell-bottom]) {
+  --dsh-frame-leading-clearance: 84px;
+}
+
+html:fullscreen [data-sidebar-collapsed] > :has([data-sidebar-toggle]) {
+  --dsh-windows-titlebar-height: 50px;
+}
+
+html:fullscreen :not([data-sidebar-collapsed]):has(> [data-shell-bottom]) [data-sidebar-toggle] {
+  position: static;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}

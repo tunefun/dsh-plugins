@@ -11,6 +11,7 @@ name: release
 #   tunefun-dsh-chatgpt-login-<version>.tgz
 #   tunefun-dsh-local-installer-<version>.tgz
 #   tunefun-dsh-path-enhancements-<version>.tgz
+#   tunefun-dsh-desktop-fullscreen-<version>.tgz
 #   SHA256SUMS
 #
 # The asset names are the only names: no unversioned aliases, so a release holds
@@ -34,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chat-search, packages/chatgpt-login, packages/local-installer, packages/path-enhancements]
+        package: [packages/mermaid, packages/tikz, packages/custom-model-metadata-enrich, packages/markdown-toc, packages/chat-search, packages/chatgpt-login, packages/local-installer, packages/path-enhancements, packages/desktop-fullscreen]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,8 +61,8 @@ jobs:
         if: matrix.package == 'packages/markdown-toc'
         working-directory: ${{ matrix.package }}
         run: pnpm run check && pnpm run smoke
-      - name: Check chat search
-        if: matrix.package == 'packages/chat-search'
+      - name: Check chat search or desktop fullscreen
+        if: matrix.package == 'packages/chat-search' || matrix.package == 'packages/desktop-fullscreen'
         working-directory: ${{ matrix.package }}
         run: pnpm run check && pnpm run smoke
       - name: Check ChatGPT Plus login
