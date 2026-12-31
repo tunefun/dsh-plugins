@@ -8,6 +8,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { createSidebarAdapter } from './dshSidebar'
 import { FloatingOutline } from './FloatingOutline'
 import { FloatingButton } from './FloatingButton'
 import { FloatIcon } from './ModeIcons'
@@ -64,6 +65,7 @@ const selectSignal = (state: ChatState) => turnSignal(state.timeline)
 export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions']
 export function apply(ctx: Context) {
   const bar = ctx.sidebarRight
+  const sidebar = createSidebarAdapter(bar)
   const listeners = new Set<Cleanup>()
   const readers = new Set<Cleanup>()
   let state: State = null
@@ -93,84 +95,6 @@ export function apply(ctx: Context) {
       bar.closeIn(tab.sessionId, tab.tabId)
   }
   const watchTabs = (notify: Cleanup) => bar.openTabs.subscribe(notify)
-  type InternalPane = {
-    kind?: string
-    id?: string
-    host?: string
-    tabs?: readonly unknown[]
-  }
-  type InternalSidebarStore = {
-    getSnapshot?: () => {
-      bySession?: Record<string, { layout?: { nodes?: Record<string, InternalPane> } }>
-    }
-    actions?: {
-      dropTab?: (
-        sessionId: SessionId,
-        tabId: SidebarRightOpenTab['tabId'],
-        paneId: string,
-        zone: 'center',
-      ) => void
-      focusTab?: (sessionId: SessionId, tabId: SidebarRightOpenTab['tabId'], reveal?: boolean) => void
-    }
-  }
-  function internalSidebarStore(host: SessionId): InternalSidebarStore | undefined {
-    return (
-      bar as unknown as {
-        adopted?: ReadonlyMap<SessionId, { store: InternalSidebarStore }>
-      }
-    ).adopted?.get(host)?.store
-  }
-  function internalLayout(host: SessionId) {
-    return internalSidebarStore(host)?.getSnapshot?.()?.bySession?.[host]?.layout
-  }
-  function sideChatTabOpen(host: SessionId, id: SessionId) {
-    const segment = `/session/${encodeURIComponent(id)}`
-    return bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => {
-      if (tab.sessionId !== host || typeof tab.contentId !== 'string') return false
-      const index = tab.contentId.indexOf(segment)
-      if (index < 0) return false
-      const next = tab.contentId[index + segment.length]
-      return next === undefined || next === '?' || next === '/' || next === '#'
-    })
-  }
-
-  /**
-   * Close native outline tabs. If a directory is alone in a split pane, first
-   * move it into a surviving pane so dockkit merges the emptied split; closing
-   * the final tab then collapses the column instead of leaving an empty panel.
-   */
-  function closeNativeOutline(host: SessionId, tabIds: readonly SidebarRightOpenTab['tabId'][]) {
-    for (const tabId of tabIds) {
-      const store = internalSidebarStore(host)
-      const layout = store?.getSnapshot?.()?.bySession?.[host]?.layout
-      const panes = Object.values(layout?.nodes ?? {}).filter(
-        (pane) => pane?.kind === 'pane' && pane.host === 'dock' && Array.isArray(pane.tabs),
-      )
-      const owner = panes.find((pane) => pane.tabs!.includes(tabId))
-      if (owner?.tabs?.length === 1 && panes.length > 1 && typeof store?.actions?.dropTab === 'function') {
-        const target =
-          panes.find((pane) => pane.id !== owner.id && (pane.tabs?.length ?? 0) > 0) ??
-          panes.find((pane) => pane.id !== owner.id)
-        if (target?.id) store.actions.dropTab(host, tabId, target.id, 'center')
-      }
-      bar.closeIn(host as SidebarRightOpenTab['sessionId'], tabId)
-    }
-    const layout = internalLayout(host)
-    const remaining = layout?.nodes
-      ? Object.values(layout.nodes).some(
-          (pane) => pane?.kind === 'pane' && Array.isArray(pane.tabs) && pane.tabs.length > 0,
-        )
-      : bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => tab.sessionId === host)
-    const control = bar as unknown as { isExpanded?: () => boolean; toggleExpanded?: () => void }
-    if (
-      !remaining &&
-      bar.mounted.getSnapshot() === host &&
-      control.isExpanded?.() &&
-      control.toggleExpanded
-    ) {
-      control.toggleExpanded()
-    }
-  }
 
   function Reader({ sessionId, useChat, useDocumentPortal, t }: ReaderProps) {
     const Portal = useDocumentPortal()
@@ -304,11 +228,7 @@ export function apply(ctx: Context) {
             host: String(existing.sessionId),
           })
           if (host === existing.sessionId) {
-            internalSidebarStore(existing.sessionId)?.actions?.focusTab?.(
-              existing.sessionId,
-              existing.tabId,
-              true,
-            )
+            sidebar.focusPaneTab(existing.sessionId, existing.tabId)
           }
           sideOpenRef.current = false
           setSideOpen(false)
@@ -359,7 +279,7 @@ export function apply(ctx: Context) {
             paneRef.current = null
             if (
               !disposed &&
-              (bar.mounted.getSnapshot() !== binding.host || sideChatTabOpen(binding.host, sessionId))
+              (bar.mounted.getSnapshot() !== binding.host || sidebar.hasSideChatTab(binding.host, sessionId))
             ) {
               // Switching either the main conversation or the active side-chat
               // tab keeps the pane and its saved binding. Drop DOM state until
@@ -441,27 +361,16 @@ export function apply(ctx: Context) {
       if (!sideRoot || sideId !== sessionId || paneRef.current) return
       const host = bar.mounted.getSnapshot()
       if (!host) return
-      const before = new Set(bar.openTabs.getSnapshot().map((tab: SidebarRightOpenTab) => tab.tabId))
       const token = nextSidePaneToken()
       createSidePane(token, { float: () => undockSideToFloating(sideRoot) })
       updateSidePane(token, sideStateRef.current)
+      let opened
       try {
-        ;(
-          bar.openTab as unknown as (
-            kind: string,
-            options: { preferNewPane: boolean; params: { token: string } },
-          ) => void
-        )(sideKind, { preferNewPane: true, params: { token } })
+        opened = sidebar.openOutlinePane(sideKind, token, host)
       } catch {
         closeSidePane(token)
         return
       }
-      const opened = bar.openTabs
-        .getSnapshot()
-        .find(
-          (tab: SidebarRightOpenTab) =>
-            tab.kind === sideKind && tab.sessionId === host && !before.has(tab.tabId),
-        )
       if (!opened) {
         closeSidePane(token)
         return
@@ -487,7 +396,7 @@ export function apply(ctx: Context) {
       paneRef.current = null
       setPaneBinding(null)
       if (bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => tab.tabId === binding.tabId)) {
-        closeNativeOutline(binding.host, [binding.tabId])
+        sidebar.closeOutlineTabs(binding.host, [binding.tabId])
       }
       changeSideOpen(true, root)
       tracker.current?.onOpenChange()
@@ -604,7 +513,7 @@ export function apply(ctx: Context) {
     function floatMain() {
       if (!value) return
       writeMainMode(value.root, 'floating')
-      closeNativeOutline(
+      sidebar.closeOutlineTabs(
         sessionId,
         tabs(sessionId).map((tab) => tab.tabId),
       )

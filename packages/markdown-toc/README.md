@@ -112,6 +112,14 @@ second model response, or add an outline to exported Markdown.
   closing the side-chat tab or unloading the plugin removes the channel and its
   listeners so no DOM references to a closed chat remain.
 
+## Compatibility adapter
+
+DSH's public sidebar API does not yet expose operations such as merging an
+emptied split pane or activating another outline tab. Those compatibility
+details are isolated in `src/client/dshSidebar.ts`: private-store access and
+side-chat resource parsing live only there, with capability checks and a
+public-close fallback. Check this file first when upgrading DSH.
+
 ## Install
 
 **Disable the old personalized “Automatic Markdown outline” first.** The old

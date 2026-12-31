@@ -333,7 +333,7 @@ const document = {
   },
 }
 root.ownerDocument = document
-runInNewContext(source, { ...browser, window: browser }, { filename: 'lib/client.js' })
+runInNewContext(source, { ...browser, window: browser, URL }, { filename: 'lib/client.js' })
 assert.equal(entry.id, '@tunefun/dsh-markdown-toc')
 let externalReact = false
 const plugin = entry.factory((name) => {
