@@ -432,17 +432,17 @@ assert.ok(
 )
 assert.equal(
   root.style.marginRight,
-  '328px',
+  '332px',
   'dock reserves width inside the conversation and pushes the body left',
 )
 assert.equal(content.dataset.tocDockActive, '', 'dock marks the conversation for width-handle alignment')
 assert.equal(
   content.style.getPropertyValue('--toc-dock-shift'),
-  '164px',
+  '166px',
   'dock shifts the native width handles by half the reserved width',
 )
 assert.equal(docked.el.style.width, '320px')
-assert.equal(docked.el.style.left, '680px')
+assert.equal(docked.el.style.left, '676px', 'dock leaves a right edge gap matching its top and bottom')
 assert.equal(docked.el.style.zIndex, '15')
 const dockHandle = docked.tree.children.find((child) => child.props?.className === 'toc-dock-resize')
 assert.ok(dockHandle, 'docked outline exposes a width handle')
@@ -454,9 +454,9 @@ dockHandle.props.onPointerDown({
 })
 windowEvents.get('pointermove')({ clientX: 580, clientY: 120 })
 assert.equal(docked.el.style.width, '420px', 'docked outline width follows the left-edge handle')
-assert.equal(root.style.marginRight, '428px', 'resizing the dock also moves the conversation body')
-assert.equal(content.style.getPropertyValue('--toc-dock-shift'), '214px')
-assert.equal(docked.el.style.left, '580px')
+assert.equal(root.style.marginRight, '432px', 'resizing the dock also moves the conversation body')
+assert.equal(content.style.getPropertyValue('--toc-dock-shift'), '216px')
+assert.equal(docked.el.style.left, '576px')
 windowEvents.get('pointerup')({})
 assert.equal(localValues.get(mainDockSizeKey), '420')
 docked.unmount()
@@ -644,7 +644,7 @@ assert.equal(
 )
 const restoredDock = renderStandalone(view.children[0].type, view.children[0].props)
 assert.equal(restoredDock.el.style.width, '420px', 'docked width is restored from storage')
-assert.equal(root.style.marginRight, '428px')
+assert.equal(root.style.marginRight, '432px')
 restoredDock.unmount()
 
 // Open mode is per-session and is not overwritten by preferred mode.
@@ -686,9 +686,9 @@ assert.equal(localValues.get(mainModeKey), 'docked')
 view = render()
 assert.equal(view.children[0].props.layer, 'side')
 const sideDock = renderStandalone(view.children[0].type, view.children[0].props)
-assert.equal(root.style.marginRight, '212px', 'side dock shrinks the embedded conversation body')
+assert.equal(root.style.marginRight, '216px', 'side dock shrinks the embedded conversation body')
 assert.equal(sideDock.el.style.width, '204px')
-assert.equal(sideDock.el.style.left, '396px')
+assert.equal(sideDock.el.style.left, '392px')
 fullscreen = true
 root.style.marginRight = ''
 // Re-render to pick up the fullscreen layer; mounted root is a body portal.

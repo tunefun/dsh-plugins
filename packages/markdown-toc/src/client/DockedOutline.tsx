@@ -9,6 +9,9 @@ import type { Cleanup, LocaleKey, State } from './types'
 type Translate = (key: LocaleKey) => string
 const MIN_WIDTH = 180
 const MAX_WIDTH = 560
+const EDGE_GAP = 4
+const BODY_GAP = 8
+const RESERVED_GAP = EDGE_GAP + BODY_GAP
 type Props = {
   root: HTMLElement
   value: State
@@ -34,22 +37,22 @@ export function DockedOutline({ root, value, t, jump, onFloat, onClose, layer }:
     function position() {
       const box = (content ?? root).getBoundingClientRect()
       const visible = box.width >= 360
-      const maxWidth = visible ? Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, box.width - 260)) : 0
-      const defaultWidth = Math.min(320, box.width * 0.34, box.width - 260)
+      const maxWidth = visible ? Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, box.width - 260 - RESERVED_GAP)) : 0
+      const defaultWidth = Math.min(320, box.width * 0.34, box.width - 260 - RESERVED_GAP)
       const width = visible
         ? Math.round(Math.min(maxWidth, Math.max(MIN_WIDTH, desiredWidth.current ?? defaultWidth)))
         : 0
       el.hidden = !visible
       el.style.width = `${width}px`
-      el.style.left = `${box.right - width}px`
+      el.style.left = `${box.right - width - EDGE_GAP}px`
       el.style.top = `${box.top + 4}px`
       el.style.height = `${Math.max(0, box.height - 8)}px`
       el.style.zIndex = String(layer === 'side' ? sideOverlayLayer(root) : 15)
-      root.style.marginRight = visible ? `${width + 8}px` : previousMargin
+      root.style.marginRight = visible ? `${width + RESERVED_GAP}px` : previousMargin
       if (content) {
         if (visible) {
           content.dataset.tocDockActive = ''
-          content.style.setProperty('--toc-dock-shift', `${(width + 8) / 2}px`)
+          content.style.setProperty('--toc-dock-shift', `${(width + RESERVED_GAP) / 2}px`)
         } else {
           delete content.dataset.tocDockActive
           content.style.removeProperty('--toc-dock-shift')
