@@ -24,8 +24,9 @@ block with an SVG rendered by [Mermaid](https://mermaid.js.org/) 11:
   most 4096 px, on the clipboard). A `Save as` dropdown downloads the source, SVG,
   or PNG file. Both sit in the card and the full-screen viewer; copy reports
   copied/failed.
-- The banner carries zoom controls (`− 100% +`, then `Fit` once the scale leaves
-  100 %) and a `Full screen` action. Steps run from 25 % (shrink) to 300 %
+- The banner carries zoom controls (`− 100% +`) and a full-screen icon (title
+  `Full screen`). The percentage is a button that resets to 100 % (title `Fit`), so the row never
+  changes width when zooming. Steps run from 25 % (shrink) to 300 %
   (enlarge) and scale the vector artwork in place; a zoomed view scrolls inside
   the card and caps at 70 % of the viewport height. `Ctrl`/`Cmd` + wheel zooms
   over the diagram; a plain wheel still scrolls the conversation.

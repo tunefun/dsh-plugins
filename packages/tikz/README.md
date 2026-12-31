@@ -49,9 +49,10 @@ Diagrams are emitted with `currentColor` ink, so they follow the light and dark 
 
 The card follows the Mermaid layer's model, so the two fence types behave alike:
 
-- A banner carries the `TikZ` label, zoom steps (`−` / level / `+`, plus **Fit** once
-  the scale leaves 100 %), **Full screen**, and **Copy source** with copied/failed
-  feedback.
+- A banner carries the `TikZ` label, zoom steps (`−` / level / `+`), **Full screen**
+  (an icon, title `Full screen`),
+  and the **Copy** / **Save as** dropdowns. The percentage is a button that resets
+  to 100 % (title `Fit`), so zooming never widens the row.
 - A **Copy** dropdown offers SVG markup and a PNG raster (up to 2× natural size) on
   the clipboard; **Save as** downloads the source, SVG, or PNG file. Both are in
   the card and the viewer and report copied/failed.

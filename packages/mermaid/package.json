@@ -1,6 +1,6 @@
 {
   "name": "@tunefun/dsh-mermaid",
-  "version": "0.3.24",
+  "version": "0.3.26",
   "private": true,
   "type": "module",
   "description": "Render ```mermaid fences in the DSH chat as diagrams.",

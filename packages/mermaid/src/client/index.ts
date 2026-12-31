@@ -887,10 +887,11 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
         ready
           ? h('button', {
             type: 'button',
-            className: styles.action,
+            className: `${styles.action} ${styles.actionIcon}`,
             onClick: onExpand,
+            title: translate('expand'),
             'aria-label': translate('expand'),
-          }, translate('expand'))
+          }, h(ExpandIcon))
           : null,
         h(
           'span',
@@ -927,8 +928,31 @@ function Diagram({ code, revision, translate, source }: DiagramProps): ReactNode
 }
 
 /**
- * The shared zoom group: step buttons, the current scale, and a reset once the
- * scale leaves the fitted width.
+ * The full-screen toggle's icon: four corners pointing outward.
+ * @returns the 14 px stroke glyph.
+ */
+function ExpandIcon(): ReactNode {
+  return h(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      width: 14,
+      height: 14,
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.7,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      'aria-hidden': 'true',
+    },
+    h('path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3' }),
+  )
+}
+
+/**
+ * The shared zoom group: step buttons and the current scale, which is itself the
+ * reset button. Keeping it a fixed-width button means zooming never changes the
+ * group's width, so the other banner actions do not shift.
  * @param translate - locale seat.
  * @param zoom - current scale percentage.
  * @param step - zoom step callback.
@@ -951,7 +975,15 @@ function zoomControls(
       disabled: zoom === ZOOM_STEPS[0],
       'aria-label': translate('zoomOut'),
     }, '−'),
-    h('span', { className: styles.zoomLevel, 'aria-live': 'polite' }, `${zoom}%`),
+    h('button', {
+      type: 'button',
+      className: `${styles.action} ${styles.zoomLevel}`,
+      onClick: reset,
+      disabled: zoom === FIT_ZOOM,
+      title: translate('fit'),
+      'aria-label': translate('fit'),
+      'aria-live': 'polite',
+    }, `${zoom}%`),
     h('button', {
       type: 'button',
       className: styles.action,
@@ -959,14 +991,6 @@ function zoomControls(
       disabled: zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1],
       'aria-label': translate('zoomIn'),
     }, '+'),
-    zoom === FIT_ZOOM
-      ? null
-      : h('button', {
-        type: 'button',
-        className: styles.action,
-        onClick: reset,
-        'aria-label': translate('fit'),
-      }, translate('fit')),
   )
 }
 
@@ -1105,7 +1129,10 @@ function ViewerDialog({ svg, translate }: ViewerDialogProps): ReactNode {
     closeButton.current?.focus()
     return () => {
       const element = opener.current
-      if (element instanceof HTMLElement) element.focus()
+      if (!(element instanceof HTMLElement)) return
+      // Return focus for keyboard / screen-reader continuity; focusVisible:false
+      // keeps the ring out of a pointer-initiated close (a later Tab shows it).
+      element.focus({ preventScroll: true, focusVisible: false })
     }
   }, [])
 

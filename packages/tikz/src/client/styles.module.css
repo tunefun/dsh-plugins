@@ -36,6 +36,11 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* The percentage is the reset button; at 100 % it stays plain text. */
+.action.zoomLevel:disabled {
+  opacity: 1;
+  cursor: default;
+}
 .action {
   flex: none;
   margin: 0;
@@ -375,6 +380,13 @@ calc(var(--dsh-tikz-natural, 100%) * var(--dsh-tikz-zoom, 1))
 .menuItem:focus-visible {
   background: var(--dsw-alias-interactive-bg-hover);
   outline: none;
+}
+/* The full-screen action is icon-only: its name lives in title / aria-label. */
+.actionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
 }
 /* Output actions (Copy / Save as) sit in their own group, a wider gap away from
    the view controls in front of them. */
