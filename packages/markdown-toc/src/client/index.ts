@@ -16,6 +16,7 @@ import { turnSignal } from './outline'
 import {
   readMainFloating,
   readMainMode,
+  readPaneToken,
   readPinned,
   readSideMode,
   readSideOpen,
@@ -109,6 +110,7 @@ export function apply(ctx: Context) {
         paneId: string,
         zone: 'center',
       ) => void
+      focusTab?: (sessionId: SessionId, tabId: SidebarRightOpenTab['tabId'], reveal?: boolean) => void
     }
   }
   function internalSidebarStore(host: SessionId): InternalSidebarStore | undefined {
@@ -120,6 +122,16 @@ export function apply(ctx: Context) {
   }
   function internalLayout(host: SessionId) {
     return internalSidebarStore(host)?.getSnapshot?.()?.bySession?.[host]?.layout
+  }
+  function sideChatTabOpen(host: SessionId, id: SessionId) {
+    const segment = `/session/${encodeURIComponent(id)}`
+    return bar.openTabs.getSnapshot().some((tab: SidebarRightOpenTab) => {
+      if (tab.sessionId !== host || typeof tab.contentId !== 'string') return false
+      const index = tab.contentId.indexOf(segment)
+      if (index < 0) return false
+      const next = tab.contentId[index + segment.length]
+      return next === undefined || next === '?' || next === '/' || next === '#'
+    })
   }
 
   /**
@@ -258,7 +270,7 @@ export function apply(ctx: Context) {
         setSideState(null)
         setPinned(readPinned(root))
         const savedBinding = readSidePaneBinding(root, sessionId)
-        const existing = savedBinding
+        let existing = savedBinding
           ? bar.openTabs
               .getSnapshot()
               .find(
@@ -268,11 +280,36 @@ export function apply(ctx: Context) {
                   tab.sessionId === savedBinding.host,
               )
           : undefined
-        if (savedBinding && existing) {
-          const binding = { token: savedBinding.token, tabId: existing.tabId, host: existing.sessionId }
+        const host = bar.mounted.getSnapshot()
+        if (!existing && host) {
+          existing = bar.openTabs
+            .getSnapshot()
+            .find((tab: SidebarRightOpenTab) => tab.kind === sideKind && tab.sessionId === host)
+        }
+        const token = existing
+          ? savedBinding &&
+            existing.sessionId === savedBinding.host &&
+            String(existing.tabId) === savedBinding.tabId
+            ? savedBinding.token
+            : readPaneToken(root, existing.sessionId, String(existing.tabId))
+          : undefined
+        if (existing && token) {
+          const binding = { token, tabId: existing.tabId, host: existing.sessionId }
           createSidePane(binding.token, { float: () => undockSideToFloating(root) })
           paneRef.current = binding
           setPaneBinding(binding)
+          writeSidePaneBinding(root, sessionId, {
+            token,
+            tabId: String(existing.tabId),
+            host: String(existing.sessionId),
+          })
+          if (host === existing.sessionId) {
+            internalSidebarStore(existing.sessionId)?.actions?.focusTab?.(
+              existing.sessionId,
+              existing.tabId,
+              true,
+            )
+          }
           sideOpenRef.current = false
           setSideOpen(false)
           writeSideOpen(root, sessionId, false)
@@ -320,9 +357,13 @@ export function apply(ctx: Context) {
           if (variant === 'embedded' && paneRef.current) {
             const binding = paneRef.current
             paneRef.current = null
-            if (!disposed && bar.mounted.getSnapshot() !== binding.host) {
-              // Switching the main conversation keeps the side pane and its
-              // saved binding. Drop DOM state until the side view remounts.
+            if (
+              !disposed &&
+              (bar.mounted.getSnapshot() !== binding.host || sideChatTabOpen(binding.host, sessionId))
+            ) {
+              // Switching either the main conversation or the active side-chat
+              // tab keeps the pane and its saved binding. Drop DOM state until
+              // this side conversation mounts again.
               updateSidePane(binding.token, null)
             } else {
               writeSidePaneBinding(root, sessionId, undefined)

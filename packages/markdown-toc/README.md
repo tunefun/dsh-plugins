@@ -79,9 +79,12 @@ into the sidebar) are supported too:
 - The split icon button in the floating header asks DSH to add a native
   right-sidebar pane for that side conversation's outline without leaving the
   conversation. The float icon at the top-right of the pane returns it to a floating
-  directory. Closing the pane also restores the floating entry. Switching main
-  sessions keeps the pane for return; closing the side conversation or unloading
-  the plugin releases the outline pane it owns.
+  directory. Closing the pane also restores the floating entry. The open pane
+  follows the active side-chat tab: switching to another side conversation makes
+  the same pane show that conversation's outline, and switching back restores
+  the first one. Switching main sessions or side-chat tabs keeps the pane and
+  its binding; closing the side-chat tab or unloading the plugin releases the
+  outline pane it owns.
 - Fullscreen side conversations keep both the floating entry and an already-open
   outline. The floating outline repositions to the fullscreen width and rises above the
   fullscreen pane; leaving fullscreen restores its normal layer and position
@@ -104,10 +107,10 @@ second model response, or add an outline to exported Markdown.
   floating outline is open and unpinned. Dragging adds window pointer listeners
   only while the header is held and removes them on release.
 - A split-pane outline follows its side conversation through a temporary
-  per-tab channel. A main-session switch keeps the native pane and its saved
-  binding and reconnects on return; closing the pane, closing the conversation
-  or unloading the plugin removes the channel and its listeners so no DOM
-  references to a closed chat remain.
+  per-tab channel. Switching the main session or another side-chat tab keeps the
+  native pane and its saved binding and reconnects on return; closing the pane,
+  closing the side-chat tab or unloading the plugin removes the channel and its
+  listeners so no DOM references to a closed chat remain.
 
 ## Install
 

@@ -10,7 +10,8 @@ let entry,
   chat,
   opens = 0,
   tabs = [],
-  expanded = false
+  expanded = false,
+  hostSession = null
 const slots = new Map()
 const mounted = new Set(),
   listeners = new Set()
@@ -20,10 +21,10 @@ const subscribe = (set) => (fn) => {
 }
 const notify = () => listeners.forEach((fn) => fn())
 const bar = {
-  mounted: { getSnapshot: () => sessionId, subscribe: subscribe(mounted) },
+  mounted: { getSnapshot: () => hostSession ?? sessionId, subscribe: subscribe(mounted) },
   openTabs: { getSnapshot: () => tabs, subscribe: subscribe(listeners) },
   openTab(kind, options = {}) {
-    tabs.push({ kind, sessionId, tabId: ++opens, ...options })
+    tabs.push({ kind, sessionId: hostSession ?? sessionId, tabId: ++opens, ...options })
     expanded = true
     notify()
   },
@@ -1111,6 +1112,96 @@ restoredPaneView.unmount()
 flush()
 assert.equal(localValues.get(sideModeKey), 'floating')
 assert.equal(render().children[0].props.open, true, 'the reattached pane can return to floating')
+
+// Switching between side-chat tabs unmounts the old conversation view while
+// its sidebar tab remains open. The split pane and binding must survive.
+mount('side-tabs')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+render().children[0].props.onDock()
+flush()
+const tabSwitchPane = tabs.find((tab) => tab.kind === sidePaneKind)
+assert.ok(tabSwitchPane, 'side conversation opened its directory pane')
+const sideChatTab = {
+  kind: 'sidechat',
+  sessionId: 'side-tabs',
+  tabId: 'test-side-chat',
+  contentId: 'dsh-resource://sidechat/session/side-tabs',
+}
+tabs.push(sideChatTab)
+unmount()
+assert.ok(
+  tabs.some((tab) => tab.tabId === tabSwitchPane.tabId),
+  'switching to another side-chat tab keeps the directory pane',
+)
+assert.ok(
+  sessionValues.get('@tunefun/dsh-markdown-toc:side-pane:side-tabs'),
+  'switching side-chat tabs keeps the saved pane binding',
+)
+mount('side-tabs')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+assert.ok(!render(), 'returning to the side-chat tab reattaches its directory pane')
+const tabSwitchProps = {
+  t: (key) => key,
+  useTabInfo: () => ({ tab: { navigation: { params: tabSwitchPane.params } } }),
+}
+const tabSwitchView = renderStandalone(sideBody, tabSwitchProps)
+tabSwitchView.tree.props.action.onClick()
+tabSwitchView.unmount()
+flush()
+assert.equal(render().children[0].props.open, true, 'the restored pane can still return to floating')
+tabs = tabs.filter((tab) => tab !== sideChatTab)
+
+// An open side directory pane follows the active side-chat tab, adopting it
+// even when that tab never created a pane of its own.
+hostSession = 'shared-main'
+mount('side-X')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+render().children[0].props.onOpen()
+flush()
+render().children[0].props.onDock()
+flush()
+const sharedPane = tabs.find((tab) => tab.kind === sidePaneKind)
+assert.ok(sharedPane, 'first side chat opened a split directory pane')
+const virtualChats = [
+  {
+    kind: 'sidechat',
+    sessionId: 'shared-main',
+    tabId: 'test-chat-X',
+    contentId: 'dsh-resource://sidechat/session/side-X',
+  },
+  {
+    kind: 'sidechat',
+    sessionId: 'shared-main',
+    tabId: 'test-chat-Y',
+    contentId: 'dsh-resource://sidechat/session/side-Y',
+  },
+]
+tabs.push(...virtualChats)
+mount('side-Y')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+assert.ok(!render(), 'another side chat adopts the existing split pane instead of opening floating')
+const adoptedBinding = JSON.parse(sessionValues.get('@tunefun/dsh-markdown-toc:side-pane:side-Y'))
+assert.equal(adoptedBinding.tabId, String(sharedPane.tabId), 'the second side chat shares the open pane')
+const sharedPaneProps = {
+  t: (key) => key,
+  useTabInfo: () => ({ tab: { navigation: { params: sharedPane.params } } }),
+}
+const adoptedView = renderStandalone(sideBody, sharedPaneProps)
+assert.equal(adoptedView.tree.props.value.id, 'side-Y', 'pane content follows the newly active side chat')
+adoptedView.unmount()
+mount('side-X')
+setTurn(1, 'closed', 10)
+append(1, { status: 'settled' })
+assert.ok(!render(), 'switching back keeps the same shared split pane')
+const restoredXView = renderStandalone(sideBody, sharedPaneProps)
+assert.equal(restoredXView.tree.props.value.id, 'side-X', 'pane content switches back to the first side chat')
+restoredXView.unmount()
+tabs = tabs.filter((tab) => !virtualChats.includes(tab))
+hostSession = null
 
 fireRoot('scroll')
 dispose()

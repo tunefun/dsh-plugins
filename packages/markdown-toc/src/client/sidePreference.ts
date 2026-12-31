@@ -6,6 +6,7 @@ const MAIN_MODE = '@tunefun/dsh-markdown-toc:mode:main'
 const SIDE_MODE = '@tunefun/dsh-markdown-toc:mode:side'
 const MAIN_FLOATING = '@tunefun/dsh-markdown-toc:main-floating:'
 const SIDE_PANE = '@tunefun/dsh-markdown-toc:side-pane:'
+const PANE_TOKEN = '@tunefun/dsh-markdown-toc:pane-token:'
 export type MainMode = 'sidebar' | 'floating'
 export type SideMode = 'floating' | 'split'
 export type StoredPaneBinding = { token: string; tabId: string; host: string }
@@ -171,9 +172,19 @@ export function writeSidePaneBinding(
   binding: StoredPaneBinding | undefined,
 ) {
   try {
-    if (binding) storage(root)?.setItem(SIDE_PANE + id, JSON.stringify(binding))
-    else storage(root)?.removeItem(SIDE_PANE + id)
+    if (binding) {
+      storage(root)?.setItem(SIDE_PANE + id, JSON.stringify(binding))
+      storage(root)?.setItem(PANE_TOKEN + binding.host + ':' + binding.tabId, binding.token)
+    } else storage(root)?.removeItem(SIDE_PANE + id)
   } catch {
     // Native pane membership remains authoritative for this mount.
+  }
+}
+
+export function readPaneToken(root: HTMLElement, host: string, tabId: string) {
+  try {
+    return storage(root)?.getItem(PANE_TOKEN + host + ':' + tabId) ?? undefined
+  } catch {
+    return undefined
   }
 }
